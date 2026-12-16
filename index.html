@@ -6,6 +6,8 @@
   :root{--pink:#D4537E;--pinkd:#993556;--soft:#FBEAF0;--line:#EADDE2;--txt:#2a2a2a;--mut:#7a7a7a;--red:#C62828;--ok:#0F6E56}
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--txt);background:#FFF7FA;font-size:15px}
+  body{max-width:520px;margin:0 auto}
+  nav,.shot,#pbars{max-width:520px;margin-left:auto!important;margin-right:auto!important}
   header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px}
   .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
   h1{font-size:17px;margin:0}
@@ -78,6 +80,13 @@
   .cd{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;pointer-events:auto}
   .cd b{font-size:46vw;line-height:1;font-weight:900;text-shadow:0 4px 20px rgba(0,0,0,.4)}
   .cd small{font-size:16px;margin-top:8px}
+  #pbars{position:fixed;left:8px;right:8px;bottom:70px;z-index:9;display:flex;flex-direction:column;gap:8px}
+  .pb{background:#fff;border:2px solid var(--pink);border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  .pb b{font-size:14px}.pb .row{margin-top:8px}
+  .pb .cnt{float:right;min-width:34px;height:34px;border-radius:17px;background:var(--pink);color:#fff;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;margin:-2px 0 4px 8px}
+  .pb .bar{height:4px;border-radius:2px;background:#f3dce5;margin-top:8px;overflow:hidden}.pb .bar i{display:block;height:100%;background:var(--pink);transition:width 1s linear}
+  .log .del{float:right;font-size:12px;padding:2px 8px}
+  .log .gone{text-decoration:line-through;opacity:.5}
   .test{background:var(--soft);border-radius:10px;padding:10px;margin-top:8px;font-size:14px;line-height:1.6}
 </style></head>
 <body>
@@ -92,7 +101,7 @@
   <p class="hint"><a href="#" onclick="$('apiBox').classList.remove('hide');return false">창구 주소 바꾸기</a></p>
 </div></div>
 <header>
-  <div class="hrow"><h1>비니마켓 매니저</h1><span class="pill" id="hState">연결 안 됨</span></div>
+  <div class="hrow"><h1>비니마켓 매니저</h1><span class="row" style="gap:6px"><span class="pill" id="hState">연결 안 됨</span><button class="sm" id="rfBtn" onclick="refreshAll()" aria-label="새로고침">⟳ 새로고침</button></span></div>
   <div class="pills" id="hPills"></div>
 </header>
 
@@ -199,6 +208,12 @@
   </div>
 
   <div class="card">
+    <p class="st">👋 연결 인사 댓글</p>
+    <label class="chk"><input type="checkbox" id="wOn"><span>방송에 연결되면 인사 댓글 달기 <span class="opt">(같은 방송엔 한 번만 · 연결 확인용으로도 좋아요)</span></span></label>
+    <label>문구 <span class="opt">{방송품목} = 주문앱 방송품목 (비어 있으면 빠져요)</span></label><textarea id="wMsg"></textarea>
+  </div>
+
+  <div class="card">
     <p class="st">자동 답글 <button class="sm" onclick="addRule()">＋ 답글 추가</button></p>
     <p class="hint" style="margin-top:0">‘단어’ 중 하나가 있고, ‘같이 있어야 하는 단어’도 있을 때만 답해요(비우면 단어만 있어도 답해요). 같은 답은 정한 간격 안에 한 번만 달려요.</p>
     <div id="rules"></div>
@@ -290,6 +305,7 @@
 </section>
 </main>
 
+<div id="pbars"></div>
 <nav>
   <button class="act" id="nbLive" onclick="tab('live')">📡<br>방송</button>
   <button id="nbEv" onclick="tab('ev')">🎁<br>응모·퀴즈</button>
@@ -332,7 +348,31 @@ function tkPrev() { const b = $('tkPrev'); if (!b) return; b.textContent = $('tk
 ['tkText', 'tkSize', 'tkColor', 'tkBg', 'tkBold'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', tkPrev); });
 function cp(id) { const el = $(id); el.select(); try { navigator.clipboard.writeText(el.value); } catch (e) { document.execCommand('copy'); } toast('복사했어요'); }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
-function tab(w) { [['live','tLive','nbLive'],['ev','tEv','nbEv'],['set','tSet','nbSet']].forEach(a => { $(a[1]).classList.toggle('hide', w !== a[0]); $(a[2]).classList.toggle('act', w === a[0]); }); window.scrollTo(0, 0); }
+let TABNOW = 'live', SETDIRTY = false;
+function tab(w, force) {
+  if (TABNOW === 'set' && w !== 'set' && SETDIRTY && !force) return askSave(() => tab(w, true));
+  TABNOW = w;
+  [['live','tLive','nbLive'],['ev','tEv','nbEv'],['set','tSet','nbSet']].forEach(a => { $(a[1]).classList.toggle('hide', w !== a[0]); $(a[2]).classList.toggle('act', w === a[0]); }); window.scrollTo(0, 0);
+}
+// 설정을 바꾸고 저장 안 했을 때
+function askSave(go) {
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'askM'; m.style.alignItems = 'center';
+  m.innerHTML = '<div class="sheet" style="border-radius:18px;max-width:360px;margin:16px"><p style="font-weight:700;font-size:16px;margin:4px 0 6px">저장하지 않은 설정이 있어요</p><p class="hint" style="margin:0 0 12px">저장할까요?</p>' +
+    '<button class="main big" style="width:100%" id="askSave">저장하고 넘어가기</button><button class="big" style="width:100%;margin-top:8px" id="askDrop">저장 안 하고 넘어가기</button><button class="sm" style="width:100%;margin-top:8px;border:0" id="askBack">설정으로 돌아가기</button></div>';
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $('askSave').onclick = async () => { close(); if (await saveSet()) go(); };
+  $('askDrop').onclick = () => { close(); SETDIRTY = false; fillSet(); go(); };
+  $('askBack').onclick = close;
+}
+window.addEventListener('beforeunload', e => { if (SETDIRTY) { e.preventDefault(); e.returnValue = ''; } });
+// ⟳ 새로고침: 설정·상품·댓글·이벤트를 다시 불러오기
+async function refreshAll() {
+  if (SETDIRTY && TABNOW === 'set') return askSave(refreshAll);
+  const b = $('rfBtn'); b.disabled = true; b.textContent = '⟳ 불러오는 중';
+  try { apply(await call('boot')); toast('새로 불러왔어요'); } catch (e) { toast(e.message || e); }
+  b.disabled = false; b.textContent = '⟳ 새로고침';
+}
 
 // ───── 상태 표시 ─────
 function drawState() {
@@ -384,8 +424,15 @@ function seenP(el) { const k = el.dataset.k, seq = Number(el.dataset.s); SEEN[k]
 
 function drawLogs() {
   $('logs').innerHTML = LOGS.length ? LOGS.slice().reverse().slice(0, 30).map(l =>
-    '<div><span class="hint" style="margin:0">' + new Date(l.t).toTimeString().slice(0, 5) + '</span> <b class="k-' + esc(l.k) + '">' + esc(l.k) + '</b> ' +
-    (l.who ? esc(l.who) + ' · ' : '') + esc(l.text) + '</div>').join('') : '<p class="hint">아직 기록이 없어요</p>';
+    '<div class="' + (l.del ? 'gone' : '') + '">' + (l.id && !l.del ? '<button class="sm del" data-id="' + esc(l.id) + '" onclick="delLog(this)">지우기</button>' : '') +
+    '<span class="hint" style="margin:0">' + new Date(l.t).toTimeString().slice(0, 5) + '</span> <b class="k-' + esc(l.k) + '">' + esc(l.k) + '</b> ' +
+    (l.who ? esc(l.who) + ' · ' : '') + esc(l.text) + (l.del ? ' (지움)' : '') + '</div>').join('') : '<p class="hint">아직 기록이 없어요</p>';
+}
+async function delLog(btn) {
+  if (!confirm('이 글을 유튜브 채팅에서 지울까요?')) return;
+  btn.disabled = true;
+  try { const L = await call('delMsg', btn.dataset.id); LOGS.forEach(l => { if (l.id === btn.dataset.id) l.del = true; }); drawLogs(); toast('채팅에서 지웠어요'); }
+  catch (e) { alert(e.message || e); btn.disabled = false; }
 }
 
 // ───── 연결 · 읽기 ─────
@@ -418,9 +465,9 @@ async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = awa
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); tick(); } });
 
 function apply(r) {
-  CFG = r.cfg; ST = r.state; ITEMS = r.items || []; LOGS = r.logs || []; SEEN = r.seen || {};
+  CFG = r.cfg; ST = r.state; ITEMS = r.items || []; LOGS = r.logs || []; SEEN = r.seen || {}; SETDIRTY = false;
   if (r.prod) { PROD = r.prod; drawProd(); }
-  EV = r.ev && r.ev.ev; EVL = (r.ev && r.ev.list) || []; $('eKey').value = (EV && EV.keyword) || CFG.event.keyword; fillQuizSel(); drawEv();
+  EV = r.ev && r.ev.ev; EVL = (r.ev && r.ev.list) || []; $('eKey').value = (EV && EV.open && EV.keyword) || CFG.event.keyword; $('qQ').value = ''; $('qA').value = ''; fillQuizSel(); drawEv();
   drawState(); drawBox('bottom'); drawLogs(); fillSet(); startPoll();
   if (r.ov) { OV = r.ov; drawScenes(); drawOvUrl(); }
   $('verOut').textContent = '비니마켓 매니저 ' + (r.ver || '') + (r.sheetOk ? ' · 시트 연결됨' : ' · 시트 주소를 적어주세요');
@@ -429,14 +476,15 @@ function apply(r) {
 // ───── 오늘 상품 ─────
 const won = n => n === '' || n == null ? '' : Number(n).toLocaleString() + '원';
 function drawProd() {
-  $('pBd').textContent = PROD.bdate || '-';
+  $('pBd').textContent = (PROD.bdate || '-') + (PROD.fromOrder ? ' (주문앱과 같음)' : '');
   $('shotBtn').textContent = '📸 바로 찍기 (' + (PROD.next || 1) + '번)';
   $('timerBtn').textContent = '⏱ ' + ((CFG && CFG.photo && CFG.photo.timer) || 5) + '초 뒤 찍기';
   $('pErr').textContent = PROD.err || '';
   $('pStrip').innerHTML = PROD.list.length ? PROD.list.map(p => '<div class="pt' + (p.shown ? ' shown' : '') + '" onclick="openP(' + p.no + ')"><div class="im" style="background-image:url(' + (p.thumb || '') + ')"><b>' + p.no + '</b>' + (p.soldOut ? '<i>품절</i>' : '') + '</div><small>' + esc(p.name || '이름 없음') + '</small><small>' + esc(won(p.price) || '가격 없음') + '</small></div>').join('')
     : '<p class="hint" style="margin:0">아직 찍은 상품이 없어요</p>';
 }
-async function chgBdate() { const d = prompt('방송날짜 (예: 2026-12-17) · 주문앱의 지금 방송 날짜와 같아야 손님 화면에 보여요', PROD.bdate); if (!d) return; try { PROD = await call('setBdate', d.trim()); drawProd(); } catch (e) { alert(e.message || e); } }
+async function chgBdate() { if (PROD.fromOrder) return alert('방송날짜는 주문앱 방송날짜를 따라가요. 바꾸려면 주문앱 관리자 [방송]에서 바꿔주세요.');
+  const d = prompt('방송날짜 (예: 2026-12-17) · 주문앱의 지금 방송 날짜와 같아야 손님 화면에 보여요', PROD.bdate); if (!d) return; try { PROD = await call('setBdate', d.trim()); drawProd(); } catch (e) { alert(e.message || e); } }
 let CAMMODE = null;
 let SHOOTNO = null;   // 목소리 "3번 상품" → 3번으로 찍기
 function shoot(retakeNo, asNo) {
@@ -597,20 +645,47 @@ function measuresOf(t) {
   });
   return out;
 }
-let MSB = null;   // 실측 모으기 → 말 끝나고 4초 뒤 한 번만 저장·댓글
-function msCollect(no, got) {
-  if (MSB && MSB.no !== no) msFlush();
-  if (!MSB) MSB = { no, v: {} };
-  Object.assign(MSB.v, got); clearTimeout(MSB.t);
-  toast('🎙 ' + no + '번 실측 ' + Object.keys(got).map(k => k + ' ' + got[k]).join(' · '));
-  MSB.t = setTimeout(msFlush, 4000);
+// ───── 📏·📌 10초 확인 바 (다시 말하면 5초) ─────
+const PB = {};
+function pbStart(kind, no, val) {
+  const b = PB[kind];
+  if (b && b.no === no && !b.editing) { if (kind === 'ms') Object.assign(b.val, val); else b.val = val; b.left = 5; b.total = 5; }
+  else { if (b && !b.editing) pbCommit(kind); PB[kind] = { no, val: kind === 'ms' ? Object.assign({}, val) : val, left: 10, total: 10, editing: false }; }
+  pbDraw();
 }
-async function msFlush() {
-  if (!MSB) return; const b = MSB; MSB = null; clearTimeout(b.t);
-  const p = PROD.list.find(x => x.no === b.no); if (!p) return;
-  const cur = {}; (p.ms || []).forEach(x => cur[x.k] = x.v); Object.assign(cur, b.v);
-  try { PROD = await call('editProduct', b.no, { ms: Object.keys(cur).map(k => ({ k, v: cur[k] })), postMs: true }); drawProd(); } catch (e) { toast(e.message || e); }
+function pbText(kind) {
+  const b = PB[kind], p = PROD.list.find(x => x.no === b.no) || {};
+  if (kind === 'ms') { const cur = {}; (p.ms || []).forEach(x => cur[x.k] = x.v); Object.assign(cur, b.val); return Object.keys(cur).map(k => k + ' ' + cur[k]).join(', '); }
+  return Number(b.val).toLocaleString() + '원';
 }
+function pbDraw() {
+  $('pbars').innerHTML = ['ms', 'price'].filter(k => PB[k]).map(k => {
+    const b = PB[k], p = PROD.list.find(x => x.no === b.no) || {};
+    const head = (k === 'ms' ? '📏 ' : '📌 ') + b.no + '번' + (p.name ? ' ' + esc(p.name) : '');
+    if (b.editing) return '<div class="pb"><b>' + head + ' 고치기</b><input id="pbIn_' + k + '" value="' + esc(k === 'ms' ? pbText(k) : b.val) + '" placeholder="' + (k === 'ms' ? '가슴단면 60, 총장 70' : '39000, 3.9만') + '" style="margin-top:6px">' +
+      '<div class="row"><button class="grow" onclick="pbCancel(\'' + k + '\')">취소</button><button class="main grow" onclick="pbCommit(\'' + k + '\', true)">올리기</button></div></div>';
+    return '<div class="pb"><span class="cnt">' + b.left + '</span><b>' + head + ' · ' + esc(pbText(k)) + '</b><div class="hint" style="margin:2px 0 0">' + b.left + '초 뒤 ' + (k === 'ms' ? '채팅·귀퉁이에 올라가요' : '가격 저장·📌 안내') + '</div>' +
+      '<div class="bar"><i style="width:' + Math.round(100 * b.left / (b.total || 10)) + '%"></i></div>' +
+      '<div class="row"><button class="grow" onclick="pbCancel(\'' + k + '\')">취소</button><button class="grow" onclick="pbEdit(\'' + k + '\')">고치기</button></div></div>';
+  }).join('');
+}
+setInterval(() => { let ch = false; ['ms', 'price'].forEach(k => { const b = PB[k]; if (b && !b.editing) { b.left--; ch = true; if (b.left <= 0) pbCommit(k); } }); if (ch) pbDraw(); }, 1000);
+function pbCancel(k) { delete PB[k]; pbDraw(); toast('취소했어요'); }
+function pbEdit(k) { PB[k].editing = true; pbDraw(); setTimeout(() => { const el = $('pbIn_' + k); if (el) { el.focus(); el.select(); } }, 50); }
+async function pbCommit(k, fromEdit) {
+  const b = PB[k]; if (!b) return; delete PB[k]; pbDraw();
+  try {
+    if (k === 'ms') {
+      const ms = fromEdit ? ($('pbIn_ms') ? $('pbIn_ms').value : pbText2(b)) : pbText2(b);
+      PROD = await call('editProduct', b.no, { ms, postMs: true });
+    } else {
+      const price = fromEdit && $('pbIn_price') ? $('pbIn_price').value : b.val;
+      PROD = await call('editProduct', b.no, { price, post: true, why: '목소리' });
+    }
+    drawProd(); toast(b.no + '번 ' + (k === 'ms' ? '실측' : '가격') + ' 올렸어요');
+  } catch (e) { toast(e.message || e); }
+}
+function pbText2(b) { const p = PROD.list.find(x => x.no === b.no) || {}; const cur = {}; (p.ms || []).forEach(x => cur[x.k] = x.v); Object.assign(cur, b.val); return Object.keys(cur).map(k => k + ' ' + cur[k]).join(', '); }
 async function heard(raw) {
   const t = korNum(raw), V = CFG.voice;
   $('heard').textContent = '🎙 ' + raw;
@@ -629,16 +704,14 @@ async function heard(raw) {
   // 📏 실측
   if (V.measure) {
     const ms = measuresOf(t);
-    if (Object.keys(ms).length) { const target = n || CUR || (PROD.list.filter(p => p.shown)[0] || {}).no; if (target) msCollect(target, ms); return; }
+    if (Object.keys(ms).length) { const target = n || CUR || (PROD.list.filter(p => p.shown)[0] || {}).no; if (target) pbStart('ms', target, ms); return; }
   }
   // 💰 말한 가격
   if (V.price && !/(택배|배송|무배|합배|이상|할인|적립|쿠폰|포인트|원가|정가)/.test(t)) {
     const won = priceOf(t);
     const target = n || CUR || (PROD.list.filter(p => p.shown)[0] || {}).no || (PROD.list[PROD.list.length - 1] || {}).no;
     const p = PROD.list.find(x => x.no === target);
-    if (won >= 1000 && won <= 5000000 && p && p.price !== won) {
-      try { PROD = await call('editProduct', p.no, { price: won, post: true, why: '목소리' }); drawProd(); toast('🎙 ' + p.no + '번 가격 ' + won.toLocaleString() + '원'); } catch (e) {}
-    }
+    if (won >= 1000 && won <= 5000000 && p && (p.price !== won || (PB.price && PB.price.no === p.no))) pbStart('price', p.no, won);
   }
 }
 const SHOOTING = {};
@@ -721,7 +794,7 @@ function fillSet() {
   $('oOn').checked = c.orderRule.on; $('oReply').value = c.orderRule.reply; $('oSkip').checked = c.orderRule.skipOrdered;
   $('nOn').checked = c.notice.on; $('nMin').value = c.notice.min; drawNotices(c.notice.texts);
   $('vShootOn').checked = c.voice.shootOn; $('vShoot').value = c.voice.shoot.join(', '); $('vMs').checked = c.voice.measure; $('vTerms').value = (c.voice.terms || []).join(', ');
-  $('phTimer').value = String(c.photo.timer);
+  $('phTimer').value = String(c.photo.timer); $('wOn').checked = c.welcome.on; $('wMsg').value = c.welcome.msg;
   const K = c.ticker; $('tkOn').checked = K.on; $('tkText').value = K.text; $('tkSize').value = K.size; $('tkColor').value = K.color; $('tkBg').value = K.bg; $('tkBold').checked = K.bold; $('tkSpeed').value = String(K.speed); tkPrev(); $('vShow').value = c.voice.show.join(', '); $('vPrice').checked = c.voice.price; $('vSold').checked = c.voice.sold;
   $('pAnn').checked = c.product.announce; $('pMsg').value = c.product.msg; $('pPrice').checked = c.product.priceReply;
   const E = c.event; $('eDefKey').value = E.keyword; $('eAnn').checked = E.announce; $('eStart').value = E.startMsg; $('eClose').value = E.closeMsg;
@@ -732,15 +805,18 @@ function readSet() {
     rules: readRules(), orderRule: { on: $('oOn').checked, reply: $('oReply').value, skipOrdered: $('oSkip').checked },
     notice: { on: $('nOn').checked, min: $('nMin').value, texts: readNotices() },
     voice: { shootOn: $('vShootOn').checked, shoot: $('vShoot').value, show: $('vShow').value, price: $('vPrice').checked, sold: $('vSold').checked, measure: $('vMs').checked, terms: $('vTerms').value },
-    photo: { timer: $('phTimer').value },
+    photo: { timer: $('phTimer').value }, welcome: { on: $('wOn').checked, msg: $('wMsg').value },
     ticker: { on: $('tkOn').checked, text: $('tkText').value, size: $('tkSize').value, color: $('tkColor').value, bg: $('tkBg').value, bold: $('tkBold').checked, speed: $('tkSpeed').value },
     product: { announce: $('pAnn').checked, msg: $('pMsg').value, priceReply: $('pPrice').checked },
     event: { keyword: $('eDefKey').value, announce: $('eAnn').checked, startMsg: $('eStart').value, closeMsg: $('eClose').value,
       quizStart: $('eQs').value, quizClose: $('eQc').value, winMsg: $('eWin').value, quizzes: readQz() } };
 }
 async function saveSet() {
-  try { CFG = await call('saveCfg', readSet()); fillSet(); fillQuizSel(); ST.pollSec = CFG.pollSec; startPoll(); toast('저장했어요'); }
-  catch (e) { alert(e.message || e); }
+  try {
+    CFG = await call('saveCfg', readSet()); SETDIRTY = false;
+    apply(await call('boot'));          // 다른 탭(퀴즈 목록·타이머 버튼 등)도 바로 바뀌게
+    toast('저장했어요'); return true;
+  } catch (e) { alert(e.message || e); return false; }
 }
 async function checkMe() { $('meOut').textContent = '확인 중…'; try { const m = await call('whoami'); ST.myName = m.name; drawState(); $('meOut').innerHTML = '✅ 답글은 <b>' + esc(m.name) + '</b> 이름으로 달려요'; } catch (e) { $('meOut').textContent = e.message || e; } }
 async function doTest() {
@@ -751,6 +827,8 @@ async function doTest() {
     (r.reply ? '답글(' + esc(r.why) + '): <b>' + esc(r.reply) + '</b>' : '답글: 없음');
 }
 
+['input', 'change'].forEach(ev => $('tSet').addEventListener(ev, e => { if (e.target.closest('#pinOld,#pinNew,#tIn')) return; SETDIRTY = true; }));
+$('tSet').addEventListener('click', e => { if (e.target.closest('.rule button,.qz button,#notices button,[onclick^="add"]')) SETDIRTY = true; });
 $('cbox').addEventListener('scroll', () => { if (nearBottom()) { unread = 0; $('newBtn').classList.add('hide'); } });
 boxSize(0);
 function start() { call('boot').then(apply).catch(e => { $('cErr').textContent = '불러오지 못했어요: ' + (e.message || e); }); }
