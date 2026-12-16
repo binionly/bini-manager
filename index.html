@@ -73,6 +73,8 @@
   .login .card{width:100%;max-width:380px}
   .cam{position:relative;border-radius:12px;overflow:hidden;background:#222;aspect-ratio:4/3;margin-bottom:8px}
   .cam video{width:100%;height:100%;object-fit:cover;display:block}
+  .cam.front video{transform:scaleX(-1)}
+  .cam .flip{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:13px;padding:5px 10px;border-radius:99px;cursor:pointer}
   .cam span{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:2px 8px;border-radius:8px}
   .heard{font-size:13px;background:#f6f0f2;border-radius:10px;padding:8px 10px;margin-top:8px;min-height:20px;color:#555}
   .sw{display:flex;align-items:center;justify-content:space-between;padding:7px 0;font-size:14px;border-bottom:1px dashed #f0e4e8}
@@ -125,7 +127,7 @@
 
   <div class="card">
     <p class="st">오늘 상품 <span class="hint" style="margin:0;font-weight:400">방송날짜 <a href="#" onclick="chgBdate();return false" id="pBd"></a></span></p>
-    <div class="cam hide" id="camBox"><video id="vid" playsinline muted autoplay></video><span id="camTag">카메라 대기 · 자동 찍기</span></div>
+    <div class="cam hide" id="camBox"><video id="vid" playsinline muted autoplay></video><span id="camTag">카메라 대기 · 자동 찍기</span><button class="flip" onclick="flipCam()">🔄 앞/뒤</button></div>
     <div class="row" style="margin-bottom:8px"><button class="grow" id="camBtn" onclick="toggleCam()">📷 카메라 켜기</button><button class="grow" id="micBtn" onclick="toggleMic()">🎙 목소리 켜기</button></div>
     <div class="row"><button class="main big grow" id="shotBtn" onclick="shoot()">📸 바로 찍기</button><button class="big grow" id="timerBtn" onclick="timerShoot()" style="border-color:var(--pink);color:var(--pinkd);font-weight:700">⏱ 5초 뒤 찍기</button></div>
     <div class="heard hide" id="heard"></div>
@@ -560,18 +562,31 @@ async function showP(no) { CUR = no; try { PROD = await call('showProduct', no);
 async function delP(no) { if (!confirm(no + '번 상품을 지울까요? 번호는 다시 쓰지 않아요.')) return; try { PROD = await call('delProduct', no); drawProd(); closeP(); } catch (e) { alert(e.message || e); } }
 
 // ───── 📷 카메라 (자동 찍기) ─────
-let STREAM = null;
+let STREAM = null, FACE = localStorage.getItem('mgr_face') || 'user';   // user = 전면 (처음 값) · environment = 후면
+async function openCam() {
+  STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: FACE, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  $('vid').srcObject = STREAM; $('camBox').classList.toggle('front', FACE === 'user');
+}
 async function toggleCam() {
   if (STREAM) { STREAM.getTracks().forEach(t => t.stop()); STREAM = null; $('camBox').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; return; }
   try {
-    STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    $('vid').srcObject = STREAM; $('camBox').classList.remove('hide'); $('camBtn').textContent = '📷 카메라 끄기'; keepAwake();
+    await openCam();
+    $('camBox').classList.remove('hide'); $('camBtn').textContent = '📷 카메라 끄기'; keepAwake();
   } catch (e) { alert('카메라를 켜지 못했어요. 크롬에서 카메라 권한을 허용해주세요. (' + (e.name || e) + ')'); STREAM = null; }
+}
+async function flipCam() {   // 앞/뒤 바꾸기 (고른 쪽 기억)
+  FACE = FACE === 'user' ? 'environment' : 'user'; localStorage.setItem('mgr_face', FACE);
+  if (!STREAM) return;
+  STREAM.getTracks().forEach(t => t.stop()); STREAM = null;
+  try { await openCam(); toast(FACE === 'user' ? '전면 카메라' : '후면 카메라'); }
+  catch (e) { alert('카메라를 바꾸지 못했어요. (' + (e.name || e) + ')'); $('camBox').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; }
 }
 function frame(max) {
   const v = $('vid'), r = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
   const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * r); c.height = Math.round(v.videoHeight * r);
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c;
+  const x = c.getContext('2d');
+  if (FACE === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }   // 전면은 화면에 보이는 그대로 (좌우반전) 저장
+  x.drawImage(v, 0, 0, c.width, c.height); return c;
 }
 function sharp(c) {   // 흔들림 점수 (클수록 선명)
   const s = document.createElement('canvas'), w = 160, hh = Math.round(c.height * 160 / c.width); s.width = w; s.height = hh;
@@ -585,7 +600,7 @@ async function camShot() {
   const v = $('vid'); if (!v.videoWidth) return toast('카메라 준비 중이에요');
   $('camTag').textContent = '📸 찍는 중…';
   const shots = [];
-  for (let k = 0; k < 4; k++) { shots.push(frame(1080)); await new Promise(r => setTimeout(r, 250)); }   // 1초 동안 4장 → 제일 선명한 것
+  for (let k = 0; k < 4; k++) { shots.push(frame(1280)); await new Promise(r => setTimeout(r, 250)); }   // 1초 동안 4장 → 제일 선명한 것
   const best = shots.map(c => ({ c, s: sharp(c) })).sort((a, b) => b.s - a.s)[0].c;
   const t = document.createElement('canvas'), r = 320 / Math.max(best.width, best.height); t.width = Math.round(best.width * r); t.height = Math.round(best.height * r);
   t.getContext('2d').drawImage(best, 0, 0, t.width, t.height);
@@ -602,7 +617,14 @@ function toggleMic() {
   REC = new SR(); REC.lang = 'ko-KR'; REC.continuous = true; REC.interimResults = false;
   REC.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) heard(e.results[i][0].transcript); };
   REC.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { MIC = false; $('micBtn').textContent = '🎙 목소리 켜기'; alert('마이크 권한을 허용해주세요.'); } };
-  REC.onend = () => { if (MIC) setTimeout(() => { try { REC.start(); } catch (e) {} }, 250); };   // 조용하면 꺼져서 다시 켜기
+  // 조용하면 꺼져서 다시 켜기 (평소 0.25초) · 켜자마자 1초 안에 꺼지는 실패가 이어지면 0.5→1→2초로만 늘려서 먹통 막기
+  REC.onstart = () => { REC.at = Date.now(); };
+  REC.onend = () => {
+    if (!MIC) return;
+    REC.fails = !REC.at || Date.now() - REC.at < 1000 ? (REC.fails || 0) + 1 : 0; REC.at = 0;
+    const wait = REC.fails >= 2 ? [500, 1000, 2000][Math.min(2, REC.fails - 2)] : 250;
+    setTimeout(() => { if (MIC) try { REC.start(); } catch (e) {} }, wait);
+  };
   MIC = true; try { REC.start(); } catch (e) {} $('micBtn').textContent = '🎙 목소리 끄기'; $('heard').classList.remove('hide'); $('heard').textContent = '듣는 중…'; keepAwake();
 }
 const SINO = { '일': 1, '이': 2, '삼': 3, '사': 4, '오': 5, '육': 6, '칠': 7, '팔': 8, '구': 9 };
