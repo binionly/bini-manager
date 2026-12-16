@@ -242,7 +242,9 @@
 
   <div class="card">
     <p class="st">응모·퀴즈 문구</p>
-    <label>기본 응모 키워드</label><input id="eDefKey">
+    <label>기본 응모 키워드 <span class="opt">(주문앱 버튼에도 이 단어로 나와요)</span></label><input id="eDefKey">
+    <label>주문앱 [응모시작]으로 열었을 때 자동 마감</label>
+    <select id="eAppMin"><option value="0">없음 (주문앱에서 [응모마감]을 누를 때)</option><option value="1">1분 뒤</option><option value="3">3분 뒤</option><option value="5">5분 뒤</option><option value="10">10분 뒤</option></select>
     <label class="chk"><input type="checkbox" id="eAnn"><span>응모 시작·마감 때 채팅에 안내 올리기 <span class="opt">(퀴즈 문제는 항상 올라가요)</span></span></label>
     <label>응모 시작 <span class="opt">{키워드}</span></label><textarea id="eStart"></textarea>
     <label>응모 마감 <span class="opt">{인원}</span></label><textarea id="eClose"></textarea>
@@ -797,7 +799,7 @@ function fillSet() {
   $('phTimer').value = String(c.photo.timer); $('wOn').checked = c.welcome.on; $('wMsg').value = c.welcome.msg;
   const K = c.ticker; $('tkOn').checked = K.on; $('tkText').value = K.text; $('tkSize').value = K.size; $('tkColor').value = K.color; $('tkBg').value = K.bg; $('tkBold').checked = K.bold; $('tkSpeed').value = String(K.speed); tkPrev(); $('vShow').value = c.voice.show.join(', '); $('vPrice').checked = c.voice.price; $('vSold').checked = c.voice.sold;
   $('pAnn').checked = c.product.announce; $('pMsg').value = c.product.msg; $('pPrice').checked = c.product.priceReply;
-  const E = c.event; $('eDefKey').value = E.keyword; $('eAnn').checked = E.announce; $('eStart').value = E.startMsg; $('eClose').value = E.closeMsg;
+  const E = c.event; $('eDefKey').value = E.keyword; $('eAppMin').value = String(E.appMin || 0); $('eAnn').checked = E.announce; $('eStart').value = E.startMsg; $('eClose').value = E.closeMsg;
   $('eQs').value = E.quizStart; $('eQc').value = E.quizClose; $('eWin').value = E.winMsg; drawQz(E.quizzes);
 }
 function readSet() {
@@ -808,7 +810,7 @@ function readSet() {
     photo: { timer: $('phTimer').value }, welcome: { on: $('wOn').checked, msg: $('wMsg').value },
     ticker: { on: $('tkOn').checked, text: $('tkText').value, size: $('tkSize').value, color: $('tkColor').value, bg: $('tkBg').value, bold: $('tkBold').checked, speed: $('tkSpeed').value },
     product: { announce: $('pAnn').checked, msg: $('pMsg').value, priceReply: $('pPrice').checked },
-    event: { keyword: $('eDefKey').value, announce: $('eAnn').checked, startMsg: $('eStart').value, closeMsg: $('eClose').value,
+    event: { keyword: $('eDefKey').value, appMin: Number($('eAppMin').value) || 0, announce: $('eAnn').checked, startMsg: $('eStart').value, closeMsg: $('eClose').value,
       quizStart: $('eQs').value, quizClose: $('eQc').value, winMsg: $('eWin').value, quizzes: readQz() } };
 }
 async function saveSet() {

@@ -27,19 +27,43 @@
   .tk.static{text-align:center}
   .tk.run span{padding-left:100%;animation:mq var(--dur,10s) linear infinite}
   @keyframes mq{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-  /* ── 가운데: 룰렛 · 슬롯 ── */
-  #draw{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
-  .stage{transform:scale(.7);opacity:0;transition:all .4s;display:flex;flex-direction:column;align-items:center}
+  /* ── 가운데: 룰렛 · 슬롯 (주문앱 게임기와 같은 모양) ── */
+  #draw{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .stage{transform:scale(.7);opacity:0;transition:transform .45s,opacity .45s;pointer-events:none}
   .stage.on{transform:none;opacity:1}
-  .wheelwrap{position:relative;width:82vmin;height:82vmin}
-  .wheelwrap canvas{width:100%;height:100%;filter:drop-shadow(0 1.5vmin 4vmin rgba(0,0,0,.35))}
-  .pin{position:absolute;left:50%;top:-2vmin;transform:translateX(-50%);width:0;height:0;border-left:4vmin solid transparent;border-right:4vmin solid transparent;border-top:8vmin solid #FFD54F;filter:drop-shadow(0 .6vmin .6vmin rgba(0,0,0,.4))}
-  .slot{background:linear-gradient(#2b0f1c,#4a1830);border:1.4vmin solid #FFD54F;border-radius:5vmin;padding:6vmin 8vmin;min-width:70vmin;text-align:center;box-shadow:0 2vmin 6vmin rgba(0,0,0,.4)}
-  .slot .t{color:#FFD54F;font-weight:900;font-size:6vmin;letter-spacing:.5vmin}
-  .slot .n{color:#fff;font-weight:900;font-size:13vmin;margin-top:3vmin;min-height:16vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .win{margin-top:3vmin;background:#fff;color:#C2185B;border-radius:4vmin;padding:3vmin 6vmin;font-weight:900;font-size:8vmin;text-align:center;box-shadow:0 1.5vmin 4vmin rgba(0,0,0,.3);animation:pop .5s}
-  .win small{display:block;color:#555;font-size:5vmin;font-weight:700;margin-top:1vmin}
-  @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
+  .machine{position:relative;width:min(94vw,60vh);font-size:min(3.76vw,2.4vh);box-sizing:border-box;background:linear-gradient(180deg,#3a0d4f,#17001f 60%,#2a0838);border-radius:1.6em;padding:1em .9em 1.1em;box-shadow:inset 0 0 0 .25em #D4AF37,inset 0 0 0 .56em #5b1870,inset 0 0 0 .7em #D4AF37,0 .6em 2em rgba(0,0,0,.45);text-align:center}
+  .marquee{margin:.1em auto .8em;padding:.5em .6em;border-radius:.8em;background:linear-gradient(#ff3d6e,#c4004a);box-shadow:inset 0 0 0 .18em #FFD86B,0 0 1.1em rgba(255,61,110,.6);color:#fff;font-weight:900;letter-spacing:.12em;font-size:1.45em;text-shadow:0 .1em 0 #7a0030}
+  .marquee small{display:block;font-size:.5em;letter-spacing:.06em;color:#FFE9A8;font-weight:700}
+  .bulbs{display:flex;justify-content:space-between;padding:0 .4em;margin:0 0 .5em}
+  .bulbs i{width:.6em;height:.6em;border-radius:50%;background:#FFD86B;box-shadow:0 0 .5em #FFD86B;animation:bulb 1s infinite}
+  .bulbs i:nth-child(2n){animation-delay:.5s}
+  .machine.run .bulbs i{animation-duration:.25s}
+  @keyframes bulb{50%{opacity:.15;box-shadow:none}}
+  .reels{display:flex;flex-wrap:wrap;gap:.6em;justify-content:center}
+  .reelwrap{display:flex;flex-direction:column;align-items:center;gap:.3em}
+  .reelno{font-size:.75em;font-weight:900;color:#FFD86B;letter-spacing:.06em}
+  .reel{position:relative;overflow:hidden;border-radius:.8em;background:linear-gradient(180deg,#d9d9d9,#fff 30%,#fff 70%,#d9d9d9);border:.25em solid #D4AF37;box-shadow:inset 0 .7em .8em rgba(0,0,0,.35),inset 0 -.7em .8em rgba(0,0,0,.35);box-sizing:border-box}
+  .reel .ln{display:flex;align-items:center;justify-content:center;font-weight:900;color:#2b2326;white-space:nowrap;overflow:hidden;padding:0 .3em}
+  .reel .p,.reel .n{opacity:.35}
+  .reel .bar{position:absolute;left:0;right:0;height:.12em;background:#ff3d6e;opacity:.8}
+  .reel.won{border-color:#FFD86B;box-shadow:0 0 0 .2em #ff3d6e,0 0 1.4em #FFD86B,inset 0 .7em .8em rgba(0,0,0,.25),inset 0 -.7em .8em rgba(0,0,0,.25);animation:pop .45s}
+  .reel.won .c{color:#d40045}
+  .reelprize{font-size:.75em;color:#FFE9A8;min-height:1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wheelbox{position:relative;width:88%;margin:.2em auto .2em}
+  .wheelbox:after{content:"";position:absolute;top:-.5em;left:50%;transform:translateX(-50%);border:.9em solid transparent;border-top:1.6em solid #FFD86B;filter:drop-shadow(0 .1em .1em rgba(0,0,0,.5))}
+  .wheelbox canvas{width:100%;height:auto;display:block;border-radius:50%;box-shadow:0 0 0 .38em #D4AF37,0 0 1.5em rgba(255,216,107,.5)}
+  .wl{display:flex;flex-wrap:wrap;gap:.3em;justify-content:center;margin:.8em 0 0;min-height:0}
+  .wl span{background:rgba(255,216,107,.16);border:1px solid rgba(255,216,107,.5);color:#FFE9A8;border-radius:99em;padding:.15em .6em;font-size:.8em;font-weight:800}
+  .wl b{color:#FFD86B;margin-right:.25em}
+  .cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:1.6em;background:rgba(10,0,16,.42);color:#FFD86B;font-weight:900;font-size:7em;text-shadow:0 .04em 0 #7a0030,0 0 .3em rgba(255,216,107,.8)}
+  .cd.word{font-size:3em;letter-spacing:.1em}
+  .cd span{animation:cdp .9s ease-out}
+  @keyframes cdp{0%{transform:scale(1.8);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.9);opacity:.85}}
+  .fl{position:absolute;left:4%;right:4%;top:50%;transform:translateY(-50%);background:linear-gradient(#fff,#ffeef3);color:#C2185B;border-radius:1em;padding:.7em .6em;font-weight:900;font-size:1.9em;line-height:1.2;box-shadow:0 0 0 .15em #FFD86B,0 0 0 .3em #ff3d6e,0 .5em 2em rgba(0,0,0,.5);animation:pop2 .6s;word-break:keep-all}
+  .fl small{display:block;color:#555;font-size:.55em;font-weight:700;margin-top:.2em}
+  .fl em{display:block;font-style:normal;color:#ff3d6e;font-size:.5em;letter-spacing:.2em}
+  @keyframes pop{50%{transform:scale(1.1)}}
+  @keyframes pop2{0%{transform:translateY(-50%) scale(.2)}70%{transform:translateY(-50%) scale(1.08)}100%{transform:translateY(-50%) scale(1)}}
   .confetti{position:absolute;inset:0;pointer-events:none}
   #err{position:absolute;left:4px;bottom:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px}
 </style></head>
@@ -54,9 +78,16 @@
 </div>
 <div id="draw" class="hide">
   <div class="stage" id="stage">
-    <div class="wheelwrap hide" id="ww"><canvas id="wheel" width="800" height="800"></canvas><div class="pin"></div></div>
-    <div class="slot hide" id="slot"><div class="t">★ 비니마켓 추첨 ★</div><div class="n" id="sn">READY</div></div>
-    <div class="win hide" id="win"></div>
+    <div class="machine" id="mc">
+      <div class="bulbs" id="b1"></div>
+      <div class="marquee">★ JACKPOT ★<small id="msub"></small></div>
+      <div class="reels" id="reels"></div>
+      <div class="wheelbox hide" id="ww"><canvas id="wheel" width="800" height="800"></canvas></div>
+      <div class="wl" id="wl"></div>
+      <div class="bulbs" id="b2" style="margin:.9em 0 0"></div>
+      <div class="cd hide" id="cd"></div>
+      <div class="fl hide" id="fl"></div>
+    </div>
   </div>
   <canvas class="confetti" id="cf"></canvas>
 </div>
@@ -65,15 +96,28 @@
 const Q = new URLSearchParams(location.search), API = Q.get('api'), KEY = Q.get('k'), PART = Q.get('part') || 'all';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let S = null, OFF = 0, PHOTO = {}, lastDraw = 0, anim = null;
+let S = null, OFF = 0, PHOTO = {};
 if (PART === 'corner' || PART === 'all') $('corner').classList.remove('hide');
 if (PART === 'draw' || PART === 'all') $('draw').classList.remove('hide');
 if (!API || !KEY) { $('err').textContent = '주소가 올바르지 않아요 (매니저 [설정]의 방송 화면 주소를 복사해주세요)'; $('err').classList.remove('hide'); }
 
 async function get(extra) { const r = await fetch(API + (API.indexOf('?') < 0 ? '?' : '&') + 'ov=' + encodeURIComponent(KEY) + (extra || '') + '&_=' + Date.now()); return r.json(); }
+// 서버 시계 맞추기: 응답 시각 범위로 좁혀서 (주문앱과 0.3초 안쪽으로 맞춰요)
+let LB = -Infinity, UB = Infinity;
 async function tick() {
-  try { const o = await get(''); if (o.err) throw new Error(o.err); S = o; OFF = o.now - Date.now(); $('err').classList.add('hide'); render(); }
+  try {
+    const t0 = Date.now(), o = await get(''), t1 = Date.now();
+    if (o.err) throw new Error(o.err);
+    const lb = o.now - t1, ub = o.now - t0;
+    if (lb > UB + 2000 || ub < LB - 2000) { LB = -Infinity; UB = Infinity; }
+    LB = Math.max(LB, lb); UB = Math.min(UB, ub);
+    OFF = UB >= LB ? LB + Math.min(300, (UB - LB) / 2) : lb;
+    S = o; $('err').classList.add('hide'); render();
+  }
   catch (e) { $('err').textContent = '연결 중… ' + (e.message || ''); $('err').classList.remove('hide'); }
+}
+function loop() {   // 추첨 화면이 떠 있을 땐 자주(0.4초), 아니면 2초마다
+  tick().finally(() => setTimeout(loop, drawOn ? 400 : 2000));
 }
 const now = () => Date.now() + OFF;
 
@@ -125,59 +169,127 @@ function ticker(t) {
   });
 }
 
-// ── 가운데: 룰렛 · 슬롯 (주문앱 [추첨]과 같은 결과) ──
-const COLORS = ['#F48FB1', '#CE93D8', '#90CAF9', '#80CBC4', '#FFE082', '#FFAB91', '#A5D6A7', '#B39DDB'];
-let wheelAngle = 0;
-function paintWheel(names) {
-  const c = $('wheel'), x = c.getContext('2d'), n = names.length, R = 390, seg = 2 * Math.PI / n;
-  x.clearRect(0, 0, 800, 800); x.save(); x.translate(400, 400);
+// ── 가운데: 룰렛 · 슬롯 (주문앱 [추첨]과 같은 시각에 같은 결과) ──
+const COLORS = ['#ff3d6e', '#FFD86B', '#7b2cbf', '#22c55e', '#3a8dd6', '#ff8a3d'];
+const easeW = t => 1 - Math.pow(1 - t, 4);            // 주문앱과 같은 감속
+const slotGap = p => 70 + 560 * p * p;                // 이름 바뀌는 간격 (점점 느리게)
+let D = null, DV = null, drawOn = false;               // DV: 지금 그리는 장면
+$('b1').innerHTML = $('b2').innerHTML = '<i></i>'.repeat(14);
+function paintWheel(names, ang, hi) {
+  const cv = $('wheel'), x = cv.getContext('2d'), n = names.length, R = 390, c = 400;
+  x.clearRect(0, 0, 800, 800);
+  if (!n) return;
   for (let i = 0; i < n; i++) {
-    const a0 = wheelAngle + i * seg;
-    x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, a0, a0 + seg); x.closePath(); x.fillStyle = COLORS[i % COLORS.length]; x.fill();
-    x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
-    x.save(); x.rotate(a0 + seg / 2); x.fillStyle = '#3a1a28'; x.font = '800 ' + Math.max(22, Math.min(44, 420 / n + 12)) + 'px sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle';
-    const t = String(names[i]); x.fillText(t.length > 8 ? t.slice(0, 8) + '…' : t, R - 24, 0); x.restore();
+    const a0 = ang + i * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n;
+    x.beginPath(); x.moveTo(c, c); x.arc(c, c, R, a0, a1); x.closePath();
+    const ci = (i === n - 1 && n > 1 && (n - 1) % COLORS.length === 0) ? 1 : i % COLORS.length;
+    x.fillStyle = COLORS[ci]; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+    if (hi != null && i !== hi) { x.fillStyle = 'rgba(10,0,16,.55)'; x.fill(); }
+    const mid = a0 + Math.PI / n, nm = ((mid % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), flip = nm > Math.PI / 2 && nm < Math.PI * 1.5;
+    x.save(); x.translate(c, c); x.rotate(flip ? mid + Math.PI : mid); x.textAlign = flip ? 'left' : 'right';
+    const light = COLORS[ci] === '#FFD86B';
+    x.fillStyle = light ? '#4a1d00' : '#fff'; x.strokeStyle = light ? 'rgba(255,255,255,.6)' : 'rgba(0,0,0,.35)'; x.lineWidth = 5;
+    x.font = '900 ' + (n > 12 ? 27 : 35) + 'px sans-serif';
+    const t = String(names[i]).slice(0, 8), tx = flip ? -(R - 24) : R - 24;
+    x.strokeText(t, tx, 12); x.fillText(t, tx, 12); x.restore();
   }
-  x.beginPath(); x.arc(0, 0, 60, 0, 2 * Math.PI); x.fillStyle = '#fff'; x.fill(); x.fillStyle = '#D4537E'; x.font = '900 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', 0, 2);
-  x.restore();
+  if (hi != null) {   // 당첨 칸 테두리
+    const a0 = ang + hi * 2 * Math.PI / n;
+    x.beginPath(); x.moveTo(c, c); x.arc(c, c, R - 4, a0, a0 + 2 * Math.PI / n); x.closePath(); x.lineWidth = 12; x.strokeStyle = '#FFD86B'; x.stroke();
+  }
+  x.beginPath(); x.arc(c, c, 50, 0, 2 * Math.PI); x.fillStyle = '#2a0838'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#D4AF37'; x.stroke();
+}
+function rndName(L) { return L && L.length ? L[Math.floor(Math.random() * L.length)] : '★'; }
+function buildReels(d) {
+  const n = Math.max(1, d.n || 1), cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 5;
+  const w = Math.min(10, (22.4 - (cols - 1) * .6) / cols), h = w * 1.03, lh = h / 3;
+  $('reels').innerHTML = Array.from({ length: n }, (_, i) => `<div class="reelwrap" style="width:${w}em"><div class="reelno">${i + 1}번째</div>
+    <div class="reel" id="r${i}" style="width:${w}em;height:${h}em"><div class="ln p" style="height:${lh}em;font-size:${w * .1}em">★</div><div class="ln c" style="height:${lh}em;font-size:${w * .155}em">READY</div><div class="ln n" style="height:${lh}em;font-size:${w * .1}em">★</div>
+    <div class="bar" style="top:${lh}em"></div><div class="bar" style="top:${lh * 2}em"></div></div>
+    <div class="reelprize" style="max-width:${w}em">${d.prizes && d.prizes[i] ? '🎁 ' + esc(d.prizes[i]) : ''}</div></div>`).join('');
+}
+function setReel(i, a, b, c, won) {
+  const r = $('r' + i); if (!r) return;
+  const k = r.children; if (k[1].textContent !== b) { k[0].textContent = a; k[1].textContent = b; k[2].textContent = c; }
+  r.classList.toggle('won', !!won);
 }
 function drawPart(on) {
   const d = S.draw, st = $('stage');
-  if (!on || !d || d.state === 'clear' || now() - (d.at || 0) > 20 * 60000) { st.classList.remove('on'); return; }
-  const done = d.at + (d.dur || 0);
-  if (d.state === 'win' && now() > done + 15000) { st.classList.remove('on'); return; }   // 당첨 발표 15초 뒤 내리기
-  st.classList.add('on');
-  const roul = d.mode === 'roulette';
-  $('ww').classList.toggle('hide', !roul); $('slot').classList.toggle('hide', roul);
-  if (d.seq !== lastDraw) {
-    lastDraw = d.seq; cancelAnimationFrame(anim); $('win').classList.add('hide');
-    if (d.state === 'idle') { if (roul) { wheelAngle = 0; paintWheel(d.names || []); } else $('sn').textContent = 'READY'; return; }
-    if (d.state === 'win') play(d);
-  }
+  drawOn = !!(on && (PART === 'draw' || PART === 'all') && d && d.state !== 'clear' && now() - (d.at || 0) < 20 * 60000);
+  if (drawOn && d.seq !== (D && D.seq)) newScene(d);
+  if (drawOn && DV && DV.doneAt && now() > DV.doneAt + 20000) drawOn = false;   // 모두 뽑고 20초 뒤 내리기
+  st.classList.toggle('on', drawOn);
 }
-function play(d) {
-  const roul = d.mode === 'roulette', names = d.names || [], dur = d.dur || 4000, end = d.at + dur;
+function newScene(d) {
+  const same = D && D.mode === d.mode && D.n === d.n && JSON.stringify(D.prizes) === JSON.stringify(d.prizes);
+  D = d;
+  const roul = d.mode === 'roulette', end = (d.startAt || d.at) + (d.dur || 0);
+  DV = { names: d.names || [], cdLast: '', flashed: false, next: {}, doneAt: 0,
+    lands: d.state === 'spin' || d.state === 'stop' ? end : 0 };
+  if (DV.lands && (d.wins || []).filter(Boolean).length + 1 >= (d.n || 1)) DV.doneAt = end;
+  $('ww').classList.toggle('hide', !roul); $('reels').classList.toggle('hide', roul);
+  $('msub').textContent = d.sub || '이벤트 추첨';
+  $('fl').classList.add('hide');
+  if (!roul && !same) buildReels(d);
+  // 이미 끝난 장면을 늦게 받으면 축하는 건너뛰기
+  if (DV.lands && now() > DV.lands + 8000) DV.flashed = true;
+}
+function winsHtml(w) {
+  return w.map((x, i) => x ? `<span><b>${i + 1}</b>${esc(x)}</span>` : '').join('');
+}
+function frame() {
+  requestAnimationFrame(frame);
+  if (!drawOn || !D) return;
+  const d = D, t = now(), roul = d.mode === 'roulette', st = d.state;
+  const sAt = d.startAt || d.at, wins = (d.wins || []).slice();
+  let cd = '', running = false, landed = false;
+  if ((st === 'spin' || st === 'run') && t < sAt) cd = sAt - t > 3000 ? 'READY' : String(Math.ceil((sAt - t) / 1000));
   if (roul) {
-    const n = names.length, seg = 2 * Math.PI / n, target = -Math.PI / 2 - (d.idx * seg + seg / 2);
-    const start = 0; let fin = target; while (fin < start + 6 * 2 * Math.PI) fin += 2 * Math.PI;
-    const step = () => {
-      const t = Math.min(1, Math.max(0, 1 - (end - now()) / dur)), e = 1 - Math.pow(1 - t, 3);
-      wheelAngle = start + (fin - start) * e; paintWheel(names);
-      if (t < 1) anim = requestAnimationFrame(step); else finish(d);
-    };
-    step();
+    let ang = d.a0 || 0, hi = null;
+    if (st === 'spin' && t >= sAt) {
+      const p = Math.min(1, (t - sAt) / (d.dur || 7000));
+      ang = d.a0 + (d.a1 - d.a0) * easeW(p); running = p < 1;
+      if (p >= 1) { hi = d.idx; landed = true; }
+    }
+    const key = ang.toFixed(4) + '|' + hi + '|' + DV.names.length;
+    if (key !== DV.wk) { DV.wk = key; paintWheel(DV.names, ang, hi); }
   } else {
-    const step = () => {
-      if (now() < end) { $('sn').textContent = names.length ? names[Math.floor(Math.random() * names.length)] : '★'; anim = setTimeout(step, 90); }
-      else { $('sn').textContent = d.winner; finish(d); }
-    };
-    step();
+    const n = d.n || 1;
+    for (let i = 0; i < n; i++) {
+      if (wins[i]) { setReel(i, '★', wins[i], '★', true); continue; }
+      if (st === 'stop' && i === d.k) {
+        const el = t - sAt, dur = d.dur || 4000;
+        if (el >= dur) { setReel(i, rndName(DV.names), d.winner, rndName(DV.names), true); landed = true; continue; }
+        running = true;
+        if (!DV.next[i] || t >= DV.next[i]) { DV.next[i] = t + slotGap(Math.max(0, el) / dur); setReel(i, rndName(DV.names), rndName(DV.names), rndName(DV.names)); }
+        continue;
+      }
+      if ((st === 'run' && t >= sAt) || st === 'stop') {
+        running = true;
+        if (!DV.next[i] || t >= DV.next[i]) { DV.next[i] = t + 70; setReel(i, rndName(DV.names), rndName(DV.names), rndName(DV.names)); }
+        continue;
+      }
+      setReel(i, '★', 'READY', '★');
+    }
+  }
+  if (landed) wins[d.k] = d.winner;
+  const wh = winsHtml(wins); if (wh !== DV.wh) { DV.wh = wh; $('wl').innerHTML = wh; }
+  $('mc').classList.toggle('run', running || !!cd);
+  // 카운트다운 3·2·1
+  if (cd !== DV.cdLast) {
+    DV.cdLast = cd;
+    $('cd').classList.toggle('hide', !cd); $('cd').classList.toggle('word', cd === 'READY');
+    $('cd').innerHTML = cd ? '<span>' + cd + '</span>' : '';
+  }
+  // 당첨!
+  if (landed && !DV.flashed) {
+    DV.flashed = true;
+    $('fl').innerHTML = '<em>★ WINNER ★</em>🎉 ' + esc(d.winner) + '님 당첨!' + (d.prize ? '<small>🎁 ' + esc(d.prize) + '</small>' : '');
+    $('fl').classList.remove('hide'); confetti();
+    clearTimeout(DV.flT); DV.flT = setTimeout(() => $('fl').classList.add('hide'), 6000);
   }
 }
-function finish(d) {
-  $('win').innerHTML = '🎉 ' + esc(d.winner) + '님 당첨!' + (d.prize ? '<small>🎁 ' + esc(d.prize) + '</small>' : '');
-  $('win').classList.remove('hide'); confetti();
-}
+requestAnimationFrame(frame);
 function confetti() {
   const c = $('cf'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
   const P = Array.from({ length: 140 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5, v: 2 + Math.random() * 4, r: Math.random() * 6.28, s: 6 + Math.random() * 8, c: COLORS[Math.floor(Math.random() * COLORS.length)] }));
@@ -185,6 +297,6 @@ function confetti() {
   const f = () => { x.clearRect(0, 0, c.width, c.height); P.forEach(p => { p.y += p.v; p.r += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }); if (k++ < 260) requestAnimationFrame(f); else x.clearRect(0, 0, c.width, c.height); };
   f();
 }
-if (API && KEY) { tick(); setInterval(tick, 2000); setInterval(() => { if (S) render(); }, 500); }
+if (API && KEY) { loop(); setInterval(() => { if (S) render(); }, 500); }
 </script>
 </body></html>
