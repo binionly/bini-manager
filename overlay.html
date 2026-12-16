@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비니마켓 방송 화면</title>
+<style>
+  html,body{margin:0;background:transparent;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  .hide{display:none!important}
+  /* ── 귀퉁이: 위젯 전체 · 위에 상품 카드, 맨 아래 전광판(고정) ── */
+  :root{--ac:#D4537E}
+  #corner{position:absolute;inset:0;display:flex;flex-direction:column}
+  .top{flex:1;min-height:0;display:flex;flex-direction:column;gap:2vw;padding:0 0 2vw}
+  .pc{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff;border-radius:4vw;overflow:hidden;box-shadow:0 1vw 4vw rgba(0,0,0,.25);opacity:0;transform:translateY(-4vw);transition:all .45s}
+  .pc.on{opacity:1;transform:none}
+  .pc .im{position:relative;flex:1;min-height:0;background:#f3e6ea center/cover no-repeat}
+  .pc .no{position:absolute;left:3vw;top:3vw;background:var(--ac);color:#fff;font-weight:800;font-size:7vw;border-radius:3vw;padding:.4vw 3vw}
+  .pc .so{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);background:rgba(226,75,74,.93);color:#fff;font-weight:900;font-size:13vw;text-align:center;letter-spacing:2vw;padding:1.6vw 0}
+  .pc .tx{padding:2.4vw 3.4vw 2.8vw}
+  .pc .nm{font-size:6vw;font-weight:800;color:#222;line-height:1.2;word-break:keep-all}
+  .pc .pr{font-size:7vw;font-weight:900;color:var(--ac);margin-top:.4vw}
+  .pc .ms{font-size:5vw;font-weight:700;color:#444;margin-top:.8vw;line-height:1.3}
+  .badge{background:var(--ac);color:#fff;border-radius:3vw;padding:2.2vw 3vw;font-size:5vw;font-weight:800;line-height:1.35;box-shadow:0 1vw 3vw rgba(0,0,0,.2);display:none}
+  .badge.on{display:block}
+  .badge small{display:block;font-size:4.2vw;font-weight:600;opacity:.92}
+  .badge b{font-size:7vw}
+  .tk{flex:none;overflow:hidden;white-space:nowrap;border-radius:3vw;line-height:1.25;padding:1.6vw 0}
+  .tk span{display:inline-block;padding:0 3vw}
+  .tk.static{text-align:center}
+  .tk.run span{padding-left:100%;animation:mq var(--dur,10s) linear infinite}
+  @keyframes mq{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  /* ── 가운데: 룰렛 · 슬롯 ── */
+  #draw{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+  .stage{transform:scale(.7);opacity:0;transition:all .4s;display:flex;flex-direction:column;align-items:center}
+  .stage.on{transform:none;opacity:1}
+  .wheelwrap{position:relative;width:82vmin;height:82vmin}
+  .wheelwrap canvas{width:100%;height:100%;filter:drop-shadow(0 1.5vmin 4vmin rgba(0,0,0,.35))}
+  .pin{position:absolute;left:50%;top:-2vmin;transform:translateX(-50%);width:0;height:0;border-left:4vmin solid transparent;border-right:4vmin solid transparent;border-top:8vmin solid #FFD54F;filter:drop-shadow(0 .6vmin .6vmin rgba(0,0,0,.4))}
+  .slot{background:linear-gradient(#2b0f1c,#4a1830);border:1.4vmin solid #FFD54F;border-radius:5vmin;padding:6vmin 8vmin;min-width:70vmin;text-align:center;box-shadow:0 2vmin 6vmin rgba(0,0,0,.4)}
+  .slot .t{color:#FFD54F;font-weight:900;font-size:6vmin;letter-spacing:.5vmin}
+  .slot .n{color:#fff;font-weight:900;font-size:13vmin;margin-top:3vmin;min-height:16vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .win{margin-top:3vmin;background:#fff;color:#C2185B;border-radius:4vmin;padding:3vmin 6vmin;font-weight:900;font-size:8vmin;text-align:center;box-shadow:0 1.5vmin 4vmin rgba(0,0,0,.3);animation:pop .5s}
+  .win small{display:block;color:#555;font-size:5vmin;font-weight:700;margin-top:1vmin}
+  @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
+  .confetti{position:absolute;inset:0;pointer-events:none}
+  #err{position:absolute;left:4px;bottom:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px}
+</style></head>
+<body>
+<div id="corner" class="hide">
+  <div class="top">
+    <div class="pc" id="pc"><div class="im" id="pim"><span class="no" id="pno"></span><div class="so hide" id="pso">품절</div></div>
+      <div class="tx"><div class="nm" id="pnm"></div><div class="pr" id="ppr"></div><div class="ms" id="pms"></div></div></div>
+    <div class="badge" id="bd"></div>
+  </div>
+  <div class="tk hide" id="tk"><span id="tkt"></span></div>
+</div>
+<div id="draw" class="hide">
+  <div class="stage" id="stage">
+    <div class="wheelwrap hide" id="ww"><canvas id="wheel" width="800" height="800"></canvas><div class="pin"></div></div>
+    <div class="slot hide" id="slot"><div class="t">★ 비니마켓 추첨 ★</div><div class="n" id="sn">READY</div></div>
+    <div class="win hide" id="win"></div>
+  </div>
+  <canvas class="confetti" id="cf"></canvas>
+</div>
+<div id="err" class="hide"></div>
+<script>
+const Q = new URLSearchParams(location.search), API = Q.get('api'), KEY = Q.get('k'), PART = Q.get('part') || 'all';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, OFF = 0, PHOTO = {}, lastDraw = 0, anim = null;
+if (PART === 'corner' || PART === 'all') $('corner').classList.remove('hide');
+if (PART === 'draw' || PART === 'all') $('draw').classList.remove('hide');
+if (!API || !KEY) { $('err').textContent = '주소가 올바르지 않아요 (매니저 [설정]의 방송 화면 주소를 복사해주세요)'; $('err').classList.remove('hide'); }
+
+async function get(extra) { const r = await fetch(API + (API.indexOf('?') < 0 ? '?' : '&') + 'ov=' + encodeURIComponent(KEY) + (extra || '') + '&_=' + Date.now()); return r.json(); }
+async function tick() {
+  try { const o = await get(''); if (o.err) throw new Error(o.err); S = o; OFF = o.now - Date.now(); $('err').classList.add('hide'); render(); }
+  catch (e) { $('err').textContent = '연결 중… ' + (e.message || ''); $('err').classList.remove('hide'); }
+}
+const now = () => Date.now() + OFF;
+
+// ── 귀퉁이 ──
+let shownKey = '';
+async function render() {
+  const sc = S.scenes || {}, all = sc.all !== false;
+  const p = S.prod, hideAt = p && sc.hideSec ? p.at + sc.hideSec * 1000 : 0;
+  const showP = all && sc.prod && p && (!hideAt || now() < hideAt);
+  if (showP) {
+    const key = p.no + '|' + p.pid;
+    $('pno').textContent = p.no + '번'; $('pnm').textContent = p.name || ''; $('ppr').textContent = p.price || ''; $('pso').classList.toggle('hide', !p.soldOut);
+    $('pnm').classList.toggle('hide', !p.name); $('ppr').classList.toggle('hide', !p.price);
+    $('pms').textContent = p.ms ? '📏 ' + p.ms : ''; $('pms').classList.toggle('hide', !p.ms);
+    if (key !== shownKey) {
+      shownKey = key; $('pc').classList.remove('on');
+      if (p.pid && !PHOTO[p.pid]) { try { const r = await get('&photo=' + encodeURIComponent(p.pid)); PHOTO[p.pid] = r.photo || ''; } catch (e) {} }
+      $('pim').style.backgroundImage = PHOTO[p.pid] ? 'url(' + PHOTO[p.pid] + ')' : '';
+      setTimeout(() => $('pc').classList.add('on'), 60);
+    }
+  } else { $('pc').classList.remove('on'); shownKey = ''; }
+  // 응모 · 퀴즈 배지
+  const e = S.ev, closedRecent = e && !e.open;
+  let html = '';
+  if (all && sc.ev && e && (e.open)) {
+    if (e.type === 'quiz') html = '❓ 퀴즈!<small>' + esc(e.q) + '</small><small>정답자 <b>' + e.ok + '</b>명' + (e.left ? ' · ' + Math.max(0, Math.round((e.left - now()) / 1000)) + '초' : '') + '</small>';
+    else html = '🎁 ‘' + esc(e.keyword) + '’ 댓글로 응모!<small>지금 <b>' + e.n + '</b>명' + (e.left ? ' · ' + Math.max(0, Math.round((e.left - now()) / 1000)) + '초 남음' : '') + '</small>';
+  }
+  $('bd').innerHTML = html; $('bd').classList.toggle('on', !!html);
+  ticker(S.ticker);
+  drawPart(all && sc.draw);
+}
+
+// ── 전광판: 늘 그 자리 (짧으면 멈춤, 길면 흐름) ──
+let tkKey = '';
+function ticker(t) {
+  const el = $('tk');
+  if (!t || !t.on || !t.text) { el.classList.add('hide'); tkKey = ''; return; }
+  document.documentElement.style.setProperty('--ac', t.bg);
+  const key = JSON.stringify(t) + '|' + innerWidth;
+  if (key === tkKey) return; tkKey = key;
+  el.classList.remove('hide', 'run', 'static');
+  el.style.background = t.bg; el.style.color = t.color; el.style.fontWeight = t.bold ? '900' : '500'; el.style.fontSize = t.size + 'vw';
+  $('tkt').textContent = t.text;
+  requestAnimationFrame(() => {
+    const sp = $('tkt'), over = sp.offsetWidth > el.clientWidth;
+    if (over) { const pps = el.clientWidth * [0, .12, .2, .32, .48][t.speed || 2]; el.style.setProperty('--dur', ((sp.offsetWidth + el.clientWidth) / pps).toFixed(1) + 's'); el.classList.add('run'); }
+    else el.classList.add('static');
+  });
+}
+
+// ── 가운데: 룰렛 · 슬롯 (주문앱 [추첨]과 같은 결과) ──
+const COLORS = ['#F48FB1', '#CE93D8', '#90CAF9', '#80CBC4', '#FFE082', '#FFAB91', '#A5D6A7', '#B39DDB'];
+let wheelAngle = 0;
+function paintWheel(names) {
+  const c = $('wheel'), x = c.getContext('2d'), n = names.length, R = 390, seg = 2 * Math.PI / n;
+  x.clearRect(0, 0, 800, 800); x.save(); x.translate(400, 400);
+  for (let i = 0; i < n; i++) {
+    const a0 = wheelAngle + i * seg;
+    x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, a0, a0 + seg); x.closePath(); x.fillStyle = COLORS[i % COLORS.length]; x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+    x.save(); x.rotate(a0 + seg / 2); x.fillStyle = '#3a1a28'; x.font = '800 ' + Math.max(22, Math.min(44, 420 / n + 12)) + 'px sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle';
+    const t = String(names[i]); x.fillText(t.length > 8 ? t.slice(0, 8) + '…' : t, R - 24, 0); x.restore();
+  }
+  x.beginPath(); x.arc(0, 0, 60, 0, 2 * Math.PI); x.fillStyle = '#fff'; x.fill(); x.fillStyle = '#D4537E'; x.font = '900 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', 0, 2);
+  x.restore();
+}
+function drawPart(on) {
+  const d = S.draw, st = $('stage');
+  if (!on || !d || d.state === 'clear' || now() - (d.at || 0) > 20 * 60000) { st.classList.remove('on'); return; }
+  const done = d.at + (d.dur || 0);
+  if (d.state === 'win' && now() > done + 15000) { st.classList.remove('on'); return; }   // 당첨 발표 15초 뒤 내리기
+  st.classList.add('on');
+  const roul = d.mode === 'roulette';
+  $('ww').classList.toggle('hide', !roul); $('slot').classList.toggle('hide', roul);
+  if (d.seq !== lastDraw) {
+    lastDraw = d.seq; cancelAnimationFrame(anim); $('win').classList.add('hide');
+    if (d.state === 'idle') { if (roul) { wheelAngle = 0; paintWheel(d.names || []); } else $('sn').textContent = 'READY'; return; }
+    if (d.state === 'win') play(d);
+  }
+}
+function play(d) {
+  const roul = d.mode === 'roulette', names = d.names || [], dur = d.dur || 4000, end = d.at + dur;
+  if (roul) {
+    const n = names.length, seg = 2 * Math.PI / n, target = -Math.PI / 2 - (d.idx * seg + seg / 2);
+    const start = 0; let fin = target; while (fin < start + 6 * 2 * Math.PI) fin += 2 * Math.PI;
+    const step = () => {
+      const t = Math.min(1, Math.max(0, 1 - (end - now()) / dur)), e = 1 - Math.pow(1 - t, 3);
+      wheelAngle = start + (fin - start) * e; paintWheel(names);
+      if (t < 1) anim = requestAnimationFrame(step); else finish(d);
+    };
+    step();
+  } else {
+    const step = () => {
+      if (now() < end) { $('sn').textContent = names.length ? names[Math.floor(Math.random() * names.length)] : '★'; anim = setTimeout(step, 90); }
+      else { $('sn').textContent = d.winner; finish(d); }
+    };
+    step();
+  }
+}
+function finish(d) {
+  $('win').innerHTML = '🎉 ' + esc(d.winner) + '님 당첨!' + (d.prize ? '<small>🎁 ' + esc(d.prize) + '</small>' : '');
+  $('win').classList.remove('hide'); confetti();
+}
+function confetti() {
+  const c = $('cf'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  const P = Array.from({ length: 140 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5, v: 2 + Math.random() * 4, r: Math.random() * 6.28, s: 6 + Math.random() * 8, c: COLORS[Math.floor(Math.random() * COLORS.length)] }));
+  let k = 0;
+  const f = () => { x.clearRect(0, 0, c.width, c.height); P.forEach(p => { p.y += p.v; p.r += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }); if (k++ < 260) requestAnimationFrame(f); else x.clearRect(0, 0, c.width, c.height); };
+  f();
+}
+if (API && KEY) { tick(); setInterval(tick, 2000); setInterval(() => { if (S) render(); }, 500); }
+</script>
+</body></html>
