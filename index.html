@@ -430,7 +430,7 @@ function drawLogs() {
   $('logs').innerHTML = LOGS.length ? LOGS.slice().reverse().slice(0, 30).map(l =>
     '<div class="' + (l.del ? 'gone' : '') + '">' + (l.id && !l.del ? '<button class="sm del" data-id="' + esc(l.id) + '" onclick="delLog(this)">지우기</button>' : '') +
     '<span class="hint" style="margin:0">' + new Date(l.t).toTimeString().slice(0, 5) + '</span> <b class="k-' + esc(l.k) + '">' + esc(l.k) + '</b> ' +
-    (l.who ? esc(l.who) + ' · ' : '') + esc(l.text) + (l.del ? ' (지움)' : '') + '</div>').join('') : '<p class="hint">아직 기록이 없어요</p>';
+    (l.who ? esc(l.who) + ' · ' : '') + esc(l.text) + (l.del ? ' (지움)' : '') + (l.hid && !l.del ? ' <b style="color:#C62828">⚠ 유튜브가 숨긴 것 같아요</b>' : '') + '</div>').join('') : '<p class="hint">아직 기록이 없어요</p>';
 }
 async function delLog(btn) {
   if (!confirm('이 글을 유튜브 채팅에서 지울까요?')) return;
@@ -457,6 +457,7 @@ async function tick() {
     ST = r.state || ST;
     if (r.items && r.items.length) { ITEMS = ITEMS.concat(r.items).slice(-1500); drawBox('new'); }
     if (r.logs && r.logs.length) { LOGS = LOGS.concat(r.logs).slice(-40); drawLogs(); }
+    if (r.hid && r.hid.length) { LOGS.forEach(l => { if (r.hid.indexOf(l.id) >= 0) l.hid = true; }); drawLogs(); }
     if (r.ev !== undefined) { if (!EV || !r.ev || r.ev.id !== EV.id) EVL = []; EV = r.ev; if (r.evNew) EVL = EVL.concat(r.evNew); drawEv(); }
     drawState();
     if (wantSec() !== POLLSEC) startPoll();
