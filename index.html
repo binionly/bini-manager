@@ -459,11 +459,14 @@ async function tick() {
     if (r.logs && r.logs.length) { LOGS = LOGS.concat(r.logs).slice(-40); drawLogs(); }
     if (r.ev !== undefined) { if (!EV || !r.ev || r.ev.id !== EV.id) EVL = []; EV = r.ev; if (r.evNew) EVL = EVL.concat(r.evNew); drawEv(); }
     drawState();
+    if (wantSec() !== POLLSEC) startPoll();
     if (ST.ended) toast('방송이 끝나서 연결을 멈췄어요');
   } catch (e) { $('onErr').textContent = '잠깐 연결이 불안정해요: ' + (e.message || e); }
   busy = false;
 }
-function startPoll() { clearInterval(timer); if (ST.connected && !ST.ended) timer = setInterval(tick, Math.max(6, ST.pollSec || 10) * 1000); }
+let POLLSEC = 0;
+function wantSec() { return !ST.connected || ST.ended ? 0 : (EV && EV.open) ? 3 : Math.max(6, ST.pollSec || 10); }   // 응모·퀴즈 받는 동안은 3초마다
+function startPoll() { clearInterval(timer); POLLSEC = wantSec(); if (POLLSEC) timer = setInterval(tick, POLLSEC * 1000); }
 let wake = null;
 async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); tick(); } });
@@ -779,11 +782,11 @@ async function evGo(type, b) {
   b.disabled = true;
   try {
     EV = await call('evStart', type === 'quiz' ? { type, q: $('qQ').value, a: $('qA').value, sec: $('qSec').value } : { type, keyword: $('eKey').value, sec: $('eSec').value });
-    EVL = []; drawEv(); toast(type === 'quiz' ? '퀴즈를 냈어요' : '응모를 시작했어요'); window.scrollTo(0, 0);
+    EVL = []; drawEv(); startPoll(); toast(type === 'quiz' ? '퀴즈를 냈어요' : '응모를 시작했어요'); window.scrollTo(0, 0);
   } catch (e) { alert(e.message || e); }
   b.disabled = false;
 }
-async function evStop(b) { if (!confirm('마감할까요?')) return; b.disabled = true; try { EV = await call('evClose'); drawEv(); toast('마감했어요'); } catch (e) { alert(e.message || e); b.disabled = false; } }
+async function evStop(b) { if (!confirm('마감할까요?')) return; b.disabled = true; try { EV = await call('evClose'); drawEv(); startPoll(); toast('마감했어요'); } catch (e) { alert(e.message || e); b.disabled = false; } }
 function drawQz(Q) { $('qzs').innerHTML = Q.map((z, i) => '<div class="qz"><div class="row"><input class="z-q grow" placeholder="문제" value="' + esc(z.q) + '"><button class="sm" onclick="delQz(' + i + ')">삭제</button></div><input class="z-a" style="margin-top:6px" placeholder="정답 (쉼표로 여러 개)" value="' + esc((z.a || []).join(', ')) + '"></div>').join(''); }
 function readQz() { return Array.from(document.querySelectorAll('.qz')).map(d => ({ q: d.querySelector('.z-q').value, a: d.querySelector('.z-a').value })); }
 function addQz() { const Q = readQz().map(z => ({ q: z.q, a: String(z.a).split(',') })); Q.push({ q: '', a: [] }); drawQz(Q); }
