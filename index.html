@@ -527,7 +527,7 @@ async function startShot(img, thumb) {
   const no = SHOOTNO || PROD.next || 1; SHOOTNO = null;
   SHOT = { no, img, thumb, left: 5, paused: false };
   const d = document.createElement('div'); d.className = 'shot'; d.id = 'shot';
-  d.innerHTML = '<div class="row" style="align-items:flex-start"><img src="' + thumb + '"><div class="grow"><b>📸 ' + no + '번 찍었어요</b><div class="hint" id="shotLeft" style="margin:2px 0 6px"></div>' +
+  d.innerHTML = '<div class="row" style="align-items:flex-start"><img src="' + thumb + '"><div class="grow"><b>📸 <input id="shNo" value="' + no + '" inputmode="numeric" onfocus="pauseShot()" style="width:74px;display:inline-block;padding:4px 6px;font-weight:800">번 찍었어요</b><div class="hint" id="shotLeft" style="margin:2px 0 6px"></div>' +
     '<input id="shName" placeholder="이름 (선택)" onfocus="pauseShot()"><input id="shPrice" placeholder="가격 (예: 39000, 3.9만)" inputmode="text" style="margin-top:6px" onfocus="pauseShot()"></div></div>' +
     '<div class="row" style="margin-top:8px"><button class="grow" onclick="cancelShot()">취소</button><button class="main grow" onclick="saveShot()">저장</button></div>';
   document.getElementById('shot') && document.getElementById('shot').remove();
@@ -539,6 +539,9 @@ function pauseShot() { if (SHOT && !SHOT.paused) { SHOT.paused = true; $('shotLe
 function cancelShot() { if (SHOT) clearInterval(SHOT.timer); SHOT = null; $('shot') && $('shot').remove(); toast('취소했어요'); }
 async function saveShot() {
   if (!SHOT) return; clearInterval(SHOT.timer);
+  const nn = Math.floor(Number(($('shNo') || {}).value) || 0);
+  if (nn && nn !== SHOT.no && PROD.list.some(x => x.no === nn)) { pauseShot(); return alert(nn + '번은 이미 있어요. 다른 번호로 적어주세요.'); }
+  if (nn) SHOT.no = nn;
   const o = { no: SHOT.no, img: SHOT.img, thumb: SHOT.thumb, name: ($('shName') || {}).value || '', price: ($('shPrice') || {}).value || '' };
   SHOT = null; $('shot') && $('shot').remove();
   toast(o.no + '번 저장 중…');
@@ -549,6 +552,7 @@ async function openP(no) {
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'pModal'; m.onclick = e => { if (e.target === m) closeP(); };
   m.innerHTML = '<div class="sheet"><div class="row"><b class="grow" style="font-size:17px">' + no + '번 상품</b><button class="sm" onclick="closeP()">닫기</button></div>' +
     '<img class="ph" id="pPh" src="' + (p.thumb || '') + '" style="margin-top:8px">' +
+    '<label>🔢 번호 <span class="opt">(상품에 붙은 번호로 바꿀 수 있어요 · 예: 283)</span></label><input id="mNo" inputmode="numeric" value="' + no + '">' +
     '<label>이름</label><input id="mName" value="' + esc(p.name) + '"><label>가격</label><input id="mPrice" value="' + (p.price === '' ? '' : p.price) + '" placeholder="39000, 3.9만">' +
     '<label class="chk"><input type="checkbox" id="mSold"' + (p.soldOut ? ' checked' : '') + '><span>품절</span></label>' +
     '<label>📏 실측 <span class="opt">(예: 가슴단면 60, 총장 70)</span></label><input id="mMs" value="' + esc((p.ms || []).map(x => x.k + ' ' + x.v).join(', ')) + '">' +
@@ -561,7 +565,7 @@ async function openP(no) {
   call('productPhoto', no).then(u => { if (u && $('pPh')) $('pPh').src = u; }).catch(() => {});
 }
 function closeP() { $('pModal') && $('pModal').remove(); }
-async function saveP(no) { try { PROD = await call('editProduct', no, { name: $('mName').value, price: $('mPrice').value, soldOut: $('mSold').checked, stock: $('mStock').value, post: true, ms: $('mMs').value, postMs: $('mMsPost').checked }); drawProd(); closeP(); toast('저장했어요'); } catch (e) { alert(e.message || e); } }
+async function saveP(no) { const nn = Math.floor(Number($('mNo').value) || 0); if (nn && nn !== no && PROD.list.some(x => x.no === nn)) return alert(nn + '번은 이미 있어요. 다른 번호로 적어주세요.'); try { PROD = await call('editProduct', no, { newNo: nn || '', name: $('mName').value, price: $('mPrice').value, soldOut: $('mSold').checked, stock: $('mStock').value, post: true, ms: $('mMs').value, postMs: $('mMsPost').checked }); if (nn && nn !== no && CUR === no) CUR = nn; drawProd(); closeP(); toast(nn && nn !== no ? no + '번 → ' + nn + '번으로 바꿨어요' : '저장했어요'); } catch (e) { alert(e.message || e); } }
 async function showP(no) { CUR = no; try { PROD = await call('showProduct', no); drawProd(); closeP(); toast(no + '번 다시 보여주기'); } catch (e) { alert(e.message || e); } }
 async function delP(no) { if (!confirm(no + '번 상품을 지울까요? 번호는 다시 쓰지 않아요.')) return; try { PROD = await call('delProduct', no); drawProd(); closeP(); } catch (e) { alert(e.message || e); } }
 
@@ -635,6 +639,14 @@ const SINO = { '일': 1, '이': 2, '삼': 3, '사': 4, '오': 5, '육': 6, '칠'
 function korNum(t) {   // "삼만 구천" → "3만9천" (번호는 크롬이 보통 숫자로 줘요: "2번")
   return String(t).replace(/\s+/g, '').replace(/,/g, '')
     .replace(/([일이삼사오육칠팔구])(?=[십백천만])/g, m => SINO[m]);
+}
+function noNum(t) {   // "2백8십삼번" / "이백팔십삼번" → "283번" (크롬이 숫자로 주면 그대로)
+  return t.replace(/([일이삼사오육칠팔구])번/g, (m, d) => SINO[d] + '번')
+    .replace(/(\d?천)?(\d?백)?(\d?십)?(\d)?번/g, (m, a, b, c, d) => {
+      if (!a && !b && !c) return m;
+      const v = (x, u) => x ? (Number(x.slice(0, -1)) || 1) * u : 0;
+      return (v(a, 1000) + v(b, 100) + v(c, 10) + (d ? Number(d) : 0)) + '번';
+    });
 }
 function priceOf(t) {   // 말한 가격 → 숫자 (‘원’이 있거나 숫자+만 이어야 해요)
   t = korNum(t);
@@ -715,7 +727,7 @@ async function pbCommit(k, fromEdit) {
 }
 function pbText2(b) { const p = PROD.list.find(x => x.no === b.no) || {}; const cur = {}; (p.ms || []).forEach(x => cur[x.k] = x.v); Object.assign(cur, b.val); return Object.keys(cur).map(k => k + ' ' + cur[k]).join(', '); }
 async function heard(raw) {
-  const t = korNum(raw), V = CFG.voice;
+  const t = noNum(korNum(raw)), V = CFG.voice;
   $('heard').textContent = '🎙 ' + raw;
   const n = Number((t.match(/(\d+)번/) || [])[1] || 0);
   const exists = n && PROD.list.some(x => x.no === n);
