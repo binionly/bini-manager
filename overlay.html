@@ -199,6 +199,37 @@ function paintWheel(names, ang, hi) {
   }
   x.beginPath(); x.arc(c, c, 50, 0, 2 * Math.PI); x.fillStyle = '#2a0838'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#D4AF37'; x.stroke();
 }
+// 🔊 소리 (매니저 설정: 켜기·볼륨) — PRISM이 위젯 소리를 방송에 섞어줘야 들려요
+let AC = null;
+['pointerdown', 'touchstart', 'click'].forEach(ev => document.addEventListener(ev, () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }));
+function ac() {
+  if (!S || !S.snd || !S.snd.on || !S.snd.vol) return null;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return null; }
+  return AC;
+}
+function tone(f, t0, dur, type, vol) {
+  const c = ac(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain(), v = Math.max(0.0001, vol * (S.snd.vol / 100) * 1.6);
+  o.type = type || 'square'; o.frequency.value = f;
+  g.gain.setValueAtTime(v, c.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur);
+  o.connect(g).connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.02);
+}
+const sTick = hi => tone(hi ? 1250 : 880, 0, 0.035, 'square', 0.05);
+const sBeep = () => tone(660, 0, 0.12, 'square', 0.07);
+const sStart = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.12, 'square', 0.06));
+function sWin() {
+  const c = ac(); if (!c) return;
+  tone(1320, 0, 0.25, 'sine', 0.12); tone(1760, 0.08, 0.35, 'sine', 0.1);
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.2 + i * 0.11, 0.2, 'triangle', 0.09));   // 빰빠밤
+  const len = 0.04, buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  for (let k = 0; k < 70; k++) {   // 짝짝짝 박수
+    const t = 0.35 + Math.random() * 2.3, s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 1600; bp.Q.value = 0.8;
+    g.gain.value = 0.35 * (1 - t / 2.8) * (0.5 + Math.random() * 0.5) * (S.snd.vol / 100) * 1.6;
+    s.connect(bp).connect(g).connect(c.destination); s.start(c.currentTime + t);
+  }
+}
 function rndName(L) { return L && L.length ? L[Math.floor(Math.random() * L.length)] : '★'; }
 function buildReels(d) {
   const n = Math.max(1, d.n || 1), cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 5;
@@ -250,6 +281,10 @@ function frame() {
       const p = Math.min(1, (t - sAt) / (d.dur || 7000));
       ang = d.a0 + (d.a1 - d.a0) * easeW(p); running = p < 1;
       if (p >= 1) { hi = d.idx; landed = true; }
+      if (!DV.started) { DV.started = true; if (t - sAt < 800) sStart(); }
+      const n = DV.names.length || 1, seg = 2 * Math.PI / n, at = Math.floor((((-Math.PI / 2 - ang) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)) / seg);
+      if (running && DV.seg !== undefined && at !== DV.seg) sTick(true);   // 칸 지날 때마다 틱
+      DV.seg = at;
     }
     const key = ang.toFixed(4) + '|' + hi + '|' + DV.names.length;
     if (key !== DV.wk) { DV.wk = key; paintWheel(DV.names, ang, hi); }
@@ -261,7 +296,7 @@ function frame() {
         const el = t - sAt, dur = d.dur || 4000;
         if (el >= dur) { setReel(i, rndName(DV.names), d.winner, rndName(DV.names), true); landed = true; continue; }
         running = true;
-        if (!DV.next[i] || t >= DV.next[i]) { DV.next[i] = t + slotGap(Math.max(0, el) / dur); setReel(i, rndName(DV.names), rndName(DV.names), rndName(DV.names)); }
+        if (!DV.next[i] || t >= DV.next[i]) { DV.next[i] = t + slotGap(Math.max(0, el) / dur); setReel(i, rndName(DV.names), rndName(DV.names), rndName(DV.names)); if (el > 400) sTick(true); }
         continue;
       }
       if ((st === 'run' && t >= sAt) || st === 'stop') {
@@ -273,6 +308,8 @@ function frame() {
     }
   }
   if (landed) wins[d.k] = d.winner;
+  if (!roul && st === 'run' && t >= sAt && !DV.started) { DV.started = true; if (t - sAt < 800) sStart(); }
+  if (!roul && running && (!DV.tk || t - DV.tk > 110)) { DV.tk = t; if (st === 'run' || (st === 'stop' && t - sAt < 400)) sTick(false); }   // 촤르륵
   const wh = winsHtml(wins); if (wh !== DV.wh) { DV.wh = wh; $('wl').innerHTML = wh; }
   $('mc').classList.toggle('run', running || !!cd);
   // 카운트다운 3·2·1
@@ -280,12 +317,13 @@ function frame() {
     DV.cdLast = cd;
     $('cd').classList.toggle('hide', !cd); $('cd').classList.toggle('word', cd === 'READY');
     $('cd').innerHTML = cd ? '<span>' + cd + '</span>' : '';
+    if (cd && cd !== 'READY') sBeep();
   }
   // 당첨!
   if (landed && !DV.flashed) {
     DV.flashed = true;
     $('fl').innerHTML = '<em>★ WINNER ★</em>🎉 ' + esc(d.winner) + '님 당첨!' + (d.prize ? '<small>🎁 ' + esc(d.prize) + '</small>' : '');
-    $('fl').classList.remove('hide'); confetti();
+    $('fl').classList.remove('hide'); confetti(); sWin();
     clearTimeout(DV.flT); DV.flT = setTimeout(() => $('fl').classList.add('hide'), 6000);
   }
 }

@@ -286,6 +286,13 @@
     <div id="tkPrev" style="margin-top:8px;border-radius:10px;overflow:hidden;white-space:nowrap;padding:8px 10px;text-align:center"></div>
   </div>
   <div class="card">
+    <p class="st">🔊 방송 화면 소리 <span class="opt">(추첨 룰렛·이름 돌리기)</span></p>
+    <label class="chk"><input type="checkbox" id="osOn"><span>소리 켜기 <span class="opt">(3·2·1 삑 · 틱틱 · 빰빠밤 + 박수)</span></span></label>
+    <div class="row" style="margin-top:8px"><label style="margin:0;flex:none">볼륨</label><input id="osVol" type="range" min="0" max="100" step="5" class="grow" oninput="$('osVolV').textContent=this.value+'%'"><span id="osVolV" style="width:44px;text-align:right"></span></div>
+    <button class="sm" style="margin-top:8px" onclick="sndPreview()">▶ 미리 듣기</button>
+    <p class="hint">PRISM이 위젯 소리를 방송에 섞어줘야 들려요. 안 들리면 PRISM에서 위젯 화면을 한 번 톡 눌러보세요. 주문앱 폰 소리와 겹치면 주문앱 폰은 무음으로 두세요.</p>
+  </div>
+  <div class="card">
     <p class="st">📺 방송 화면 주소 (PRISM 웹 위젯)</p>
     <label>귀퉁이 (지금 상품 · 응모 수)</label><div class="row"><input id="ovA" readonly class="grow"><button class="sm" onclick="cp('ovA')">복사</button></div>
     <label>가운데 (룰렛·슬롯)</label><div class="row"><input id="ovB" readonly class="grow"><button class="sm" onclick="cp('ovB')">복사</button></div>
@@ -636,6 +643,16 @@ function toggleMic() {
   MIC = true; try { REC.start(); } catch (e) {} $('micBtn').textContent = '🎙 목소리 끄기'; $('heard').classList.remove('hide'); $('heard').textContent = '듣는 중…'; keepAwake();
 }
 const SINO = { '일': 1, '이': 2, '삼': 3, '사': 4, '오': 5, '육': 6, '칠': 7, '팔': 8, '구': 9 };
+// 🔊 미리 듣기 (방송 화면과 같은 소리)
+let AC = null;
+function sndPreview() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { return; }
+  const v = Number($('osVol').value) / 100, c = AC;
+  const tone = (f, t0, dur, type, vol) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(Math.max(0.0001, vol * v * 1.6), c.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur); o.connect(g).connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.02); };
+  [0, 0.3, 0.6].forEach(t => tone(660, t, 0.12, 'square', 0.07));
+  for (let i = 0; i < 12; i++) tone(880, 1.0 + i * 0.09 + i * i * 0.006, 0.035, 'square', 0.05);
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 2.4 + i * 0.11, 0.2, 'triangle', 0.09));
+}
 function korNum(t) {   // "삼만 구천" → "3만9천" (번호는 크롬이 보통 숫자로 줘요: "2번")
   return String(t).replace(/\s+/g, '').replace(/,/g, '')
     .replace(/([일이삼사오육칠팔구])(?=[십백천만])/g, m => SINO[m]);
@@ -835,6 +852,7 @@ function fillSet() {
   $('nOn').checked = c.notice.on; $('nMin').value = c.notice.min; drawNotices(c.notice.texts);
   $('vShootOn').checked = c.voice.shootOn; $('vShoot').value = c.voice.shoot.join(', '); $('vMs').checked = c.voice.measure; $('vTerms').value = (c.voice.terms || []).join(', ');
   $('phTimer').value = String(c.photo.timer); $('wOn').checked = c.welcome.on; $('wMsg').value = c.welcome.msg;
+  $('osOn').checked = c.ovSound.on; $('osVol').value = c.ovSound.vol; $('osVolV').textContent = c.ovSound.vol + '%';
   const K = c.ticker; $('tkOn').checked = K.on; $('tkText').value = K.text; $('tkSize').value = K.size; $('tkColor').value = K.color; $('tkBg').value = K.bg; $('tkBold').checked = K.bold; $('tkSpeed').value = String(K.speed); tkPrev(); $('vShow').value = c.voice.show.join(', '); $('vPrice').checked = c.voice.price; $('vSold').checked = c.voice.sold;
   $('pAnn').checked = c.product.announce; $('pMsg').value = c.product.msg; $('pPrice').checked = c.product.priceReply;
   const E = c.event; $('eDefKey').value = E.keyword; $('eAppMin').value = String(E.appMin || 0); $('eAnn').checked = E.announce; $('eStart').value = E.startMsg; $('eClose').value = E.closeMsg;
@@ -846,6 +864,7 @@ function readSet() {
     notice: { on: $('nOn').checked, min: $('nMin').value, texts: readNotices() },
     voice: { shootOn: $('vShootOn').checked, shoot: $('vShoot').value, show: $('vShow').value, price: $('vPrice').checked, sold: $('vSold').checked, measure: $('vMs').checked, terms: $('vTerms').value },
     photo: { timer: $('phTimer').value }, welcome: { on: $('wOn').checked, msg: $('wMsg').value },
+    ovSound: { on: $('osOn').checked, vol: Number($('osVol').value) },
     ticker: { on: $('tkOn').checked, text: $('tkText').value, size: $('tkSize').value, color: $('tkColor').value, bg: $('tkBg').value, bold: $('tkBold').checked, speed: $('tkSpeed').value },
     product: { announce: $('pAnn').checked, msg: $('pMsg').value, priceReply: $('pPrice').checked },
     event: { keyword: $('eDefKey').value, appMin: Number($('eAppMin').value) || 0, announce: $('eAnn').checked, startMsg: $('eStart').value, closeMsg: $('eClose').value,
