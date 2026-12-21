@@ -72,7 +72,14 @@
   .login{position:fixed;inset:0;background:#FFF7FA;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
   .login .card{width:100%;max-width:380px}
   .cam{position:relative;border-radius:12px;overflow:hidden;background:#222;aspect-ratio:4/3;margin-bottom:8px}
+  .cam{display:flex;justify-content:center;background:#000}
+  .cam .fr{position:relative;height:100%;max-width:100%;overflow:hidden}
   .cam video{width:100%;height:100%;object-fit:cover;display:block}
+  .cam .sq{position:absolute;border:2px dashed rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;box-sizing:border-box}
+  .cam .sq b{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-size:10px;font-weight:600;color:#fff;background:rgba(0,0,0,.5);padding:1px 6px;border-radius:6px;white-space:nowrap}
+  .shapes{display:flex;gap:6px;margin-bottom:6px}
+  .shapes button{flex:1;padding:7px 4px;font-size:13px;border-radius:10px}
+  .shapes button.on{background:var(--pink);color:#fff;border-color:var(--pink);font-weight:700}
   .cam.front video{transform:scaleX(-1)}
   .cam .flip{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:13px;padding:5px 10px;border-radius:99px;cursor:pointer}
   .cam span{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:2px 8px;border-radius:8px}
@@ -127,7 +134,8 @@
 
   <div class="card">
     <p class="st">오늘 상품 <span class="hint" style="margin:0;font-weight:400">방송날짜 <a href="#" onclick="chgBdate();return false" id="pBd"></a></span></p>
-    <div class="cam hide" id="camBox"><video id="vid" playsinline muted autoplay></video><span id="camTag">카메라 대기 · 자동 찍기</span><button class="flip" onclick="flipCam()">🔄 앞/뒤</button></div>
+    <div class="shapes hide" id="shapeBar"><button data-s="p" onclick="setShape('p')">▯ 세로 3:4</button><button data-s="s" onclick="setShape('s')">□ 정사각</button><button data-s="l" onclick="setShape('l')">▭ 가로 4:3</button></div>
+    <div class="cam hide" id="camBox"><div class="fr" id="camFr"><video id="vid" playsinline muted autoplay></video><div class="sq hide" id="camSq"><b>손님 목록에 보이는 부분</b></div></div><span id="camTag">카메라 대기 · 자동 찍기</span><button class="flip" onclick="flipCam()">🔄 앞/뒤</button></div>
     <div class="row" style="margin-bottom:8px"><button class="grow" id="camBtn" onclick="toggleCam()">📷 카메라 켜기</button><button class="grow" id="micBtn" onclick="toggleMic()">🎙 목소리 켜기</button></div>
     <div class="row"><button class="main big grow" id="shotBtn" onclick="shoot()">📸 바로 찍기</button><button class="big grow" id="timerBtn" onclick="timerShoot()" style="border-color:var(--pink);color:var(--pinkd);font-weight:700">⏱ 5초 뒤 찍기</button></div>
     <div class="heard hide" id="heard"></div>
@@ -252,6 +260,8 @@
     <label>응모 마감 <span class="opt">{인원}</span></label><textarea id="eClose"></textarea>
     <label>퀴즈 문제 <span class="opt">{문제}</span></label><textarea id="eQs"></textarea>
     <label>퀴즈 마감 <span class="opt">{정답} {인원}</span></label><textarea id="eQc"></textarea>
+    <label>🎯 숫자 맞추기 시작 안내 <span class="opt">({범위}, {인원})</span></label><textarea id="eNs" rows="2"></textarea>
+    <label>🎯 숫자 맞추기 마감 안내 <span class="opt">({정답}, {당첨자})</span></label><textarea id="eNc" rows="2"></textarea>
     <label>당첨 발표 <span class="opt">{이름} {상품}</span></label><textarea id="eWin"></textarea>
   </div>
   <div class="card">
@@ -583,10 +593,10 @@ async function openCam() {
   $('vid').srcObject = STREAM; $('camBox').classList.toggle('front', FACE === 'user');
 }
 async function toggleCam() {
-  if (STREAM) { STREAM.getTracks().forEach(t => t.stop()); STREAM = null; $('camBox').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; return; }
+  if (STREAM) { STREAM.getTracks().forEach(t => t.stop()); STREAM = null; $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; return; }
   try {
     await openCam();
-    $('camBox').classList.remove('hide'); $('camBtn').textContent = '📷 카메라 끄기'; keepAwake();
+    $('camBox').classList.remove('hide'); $('shapeBar').classList.remove('hide'); $('camBtn').textContent = '📷 카메라 끄기'; keepAwake();
   } catch (e) { alert('카메라를 켜지 못했어요. 크롬에서 카메라 권한을 허용해주세요. (' + (e.name || e) + ')'); STREAM = null; }
 }
 async function flipCam() {   // 앞/뒤 바꾸기 (고른 쪽 기억)
@@ -594,14 +604,29 @@ async function flipCam() {   // 앞/뒤 바꾸기 (고른 쪽 기억)
   if (!STREAM) return;
   STREAM.getTracks().forEach(t => t.stop()); STREAM = null;
   try { await openCam(); toast(FACE === 'user' ? '전면 카메라' : '후면 카메라'); }
-  catch (e) { alert('카메라를 바꾸지 못했어요. (' + (e.name || e) + ')'); $('camBox').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; }
+  catch (e) { alert('카메라를 바꾸지 못했어요. (' + (e.name || e) + ')'); $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; }
 }
+// 📐 사진 모양: 미리보기 칸 = 실제로 저장되는 모양 (칸 높이는 그대로, 남는 양옆은 검정)
+const SHAPES = { p: 3 / 4, s: 1, l: 4 / 3 };
+let SHAPE = localStorage.getItem('mgr_shape') || 'p';
+function setShape(k) {
+  SHAPE = SHAPES[k] ? k : 'p'; localStorage.setItem('mgr_shape', SHAPE);
+  document.querySelectorAll('#shapeBar button').forEach(b => b.classList.toggle('on', b.dataset.s === SHAPE));
+  const fr = $('camFr'); fr.style.aspectRatio = String(SHAPES[SHAPE]);
+  const sq = $('camSq');   // 손님 목록은 정사각 가운데만 → 점선
+  sq.classList.toggle('hide', SHAPE === 's');
+  if (SHAPE === 'p') Object.assign(sq.style, { left: '0', right: '0', top: '12.5%', bottom: '12.5%' });
+  if (SHAPE === 'l') Object.assign(sq.style, { left: '12.5%', right: '12.5%', top: '0', bottom: '0' });
+}
+setShape(SHAPE);
 function frame(max) {
-  const v = $('vid'), r = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
-  const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * r); c.height = Math.round(v.videoHeight * r);
+  const v = $('vid'), vw = v.videoWidth, vh = v.videoHeight, R = SHAPES[SHAPE];
+  const cw = Math.min(vw, vh * R), ch = cw / R, sx = (vw - cw) / 2, sy = (vh - ch) / 2;   // 가운데에서 고른 모양만큼 (미리보기와 같은 부분)
+  const r = Math.min(1, max / Math.max(cw, ch));
+  const c = document.createElement('canvas'); c.width = Math.round(cw * r); c.height = Math.round(ch * r);
   const x = c.getContext('2d');
   if (FACE === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }   // 전면은 화면에 보이는 그대로 (좌우반전) 저장
-  x.drawImage(v, 0, 0, c.width, c.height); return c;
+  x.drawImage(v, sx, sy, cw, ch, 0, 0, c.width, c.height); return c;
 }
 function sharp(c) {   // 흔들림 점수 (클수록 선명)
   const s = document.createElement('canvas'), w = 160, hh = Math.round(c.height * 160 / c.width); s.width = w; s.height = hh;
@@ -790,6 +815,13 @@ function drawEv() {
   $('evPill').className = 'pill ' + (e && e.open ? 'live' : '');
   $('evPill').textContent = !e ? '없음' : e.open ? '● 진행 중' + (e.left != null ? ' · ' + e.left + '초 남음' : '') : '마감';
   if (!e) { $('evBody').innerHTML = '<p class="hint" style="margin:0">아래에서 응모나 퀴즈를 시작하세요. 한 번에 하나씩 진행돼요.</p>'; return; }
+  if (e.type === 'num') {
+    $('evBody').innerHTML = '<div style="font-weight:700">' + esc(e.label) + '</div><div class="hint" style="margin:2px 0 6px">정답자 선착순 ' + e.need + '명 · 숫자 댓글 ' + e.n + '개' + (e.ans != null ? ' · 정답 ' + e.ans : ' · 정답은 주문앱에서만 보여요') + '</div>' +
+      '<div class="hint" style="margin:0">정답자</div><div class="bignum">' + e.wins.length + ' / ' + e.need + '</div>' +
+      '<div class="plist">' + (e.wins.length ? e.wins.map((w, i) => '<div><span class="o">' + (i + 1) + '. ' + esc(w) + '</span></div>').join('') : '<span class="x">아직 없어요</span>') + '</div>' +
+      (e.open ? '<button class="main big" style="width:100%;margin-top:10px" onclick="evStop(this)">마감하기 (정답 공개)</button>' : '<p class="hint">마감됐어요 · 정답 공개 댓글을 올렸어요</p>');
+    return;
+  }
   const head = '<div style="font-weight:700">' + esc(e.label) + '</div>' + (e.type === 'quiz' ? '<div class="hint" style="margin:2px 0 6px">정답: ' + esc(e.a.join(', ')) + '</div>' : '');
   const big = e.type === 'quiz' ? '<div class="row" style="gap:18px;margin:6px 0"><div><div class="hint" style="margin:0">정답자</div><div class="bignum">' + e.ok + '</div></div><div><div class="hint" style="margin:0">오답</div><div class="bignum" style="color:#999">' + e.wrong + '</div></div></div>'
     : '<div class="hint" style="margin:0">응모</div><div class="bignum">' + e.n + '명</div>';
@@ -856,7 +888,7 @@ function fillSet() {
   const K = c.ticker; $('tkOn').checked = K.on; $('tkText').value = K.text; $('tkSize').value = K.size; $('tkColor').value = K.color; $('tkBg').value = K.bg; $('tkBold').checked = K.bold; $('tkSpeed').value = String(K.speed); tkPrev(); $('vShow').value = c.voice.show.join(', '); $('vPrice').checked = c.voice.price; $('vSold').checked = c.voice.sold;
   $('pAnn').checked = c.product.announce; $('pMsg').value = c.product.msg; $('pPrice').checked = c.product.priceReply;
   const E = c.event; $('eDefKey').value = E.keyword; $('eAppMin').value = String(E.appMin || 0); $('eAnn').checked = E.announce; $('eStart').value = E.startMsg; $('eClose').value = E.closeMsg;
-  $('eQs').value = E.quizStart; $('eQc').value = E.quizClose; $('eWin').value = E.winMsg; drawQz(E.quizzes);
+  $('eQs').value = E.quizStart; $('eQc').value = E.quizClose; $('eNs').value = E.numStart; $('eNc').value = E.numClose; $('eWin').value = E.winMsg; drawQz(E.quizzes);
 }
 function readSet() {
   return { shopChannel: $('sShop').value, sheetUrl: $('sSheet').value, pollSec: $('sPoll').value, mention: $('sMention').checked,
@@ -868,7 +900,7 @@ function readSet() {
     ticker: { on: $('tkOn').checked, text: $('tkText').value, size: $('tkSize').value, color: $('tkColor').value, bg: $('tkBg').value, bold: $('tkBold').checked, speed: $('tkSpeed').value },
     product: { announce: $('pAnn').checked, msg: $('pMsg').value, priceReply: $('pPrice').checked },
     event: { keyword: $('eDefKey').value, appMin: Number($('eAppMin').value) || 0, announce: $('eAnn').checked, startMsg: $('eStart').value, closeMsg: $('eClose').value,
-      quizStart: $('eQs').value, quizClose: $('eQc').value, winMsg: $('eWin').value, quizzes: readQz() } };
+      quizStart: $('eQs').value, quizClose: $('eQc').value, numStart: $('eNs').value, numClose: $('eNc').value, winMsg: $('eWin').value, quizzes: readQz() } };
 }
 async function saveSet() {
   try {
