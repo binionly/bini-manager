@@ -76,7 +76,10 @@
   .ncap{color:#FFE9A8;font-weight:800;margin:0 0 .5em}
   .nw{display:flex;align-items:center;gap:.5em;background:linear-gradient(#fff,#ffeef3);color:#C2185B;border-radius:.7em;padding:.45em .7em;margin:.35em .2em;font-weight:900;font-size:1.25em;box-shadow:0 0 0 .12em #FFD86B;text-align:left}
   .nw b{width:1.5em;height:1.5em;border-radius:50%;background:#ff3d6e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.8em;flex:none}
-  .nw small{margin-left:auto;font-size:.55em;color:#999}
+  .nw small{margin-left:auto;font-size:.55em;color:#999;white-space:nowrap}
+  .nw .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nw small.pz{color:#C2185B;font-size:.62em}
+  .nw.wait small.pz{color:#FFE9A8}
   .nw.wait{background:rgba(255,255,255,.12);color:rgba(255,255,255,.7);box-shadow:0 0 0 .12em rgba(255,255,255,.2);font-size:.95em}
   .nw.wait b{background:rgba(255,255,255,.2)}
   .nw.new{animation:pop2b .6s}
@@ -304,7 +307,7 @@ function setReel(i, a, b, c, won) {
 let NUM = null, numOn = false;
 function drawPart(on) {
   const e = S.ev, dd = S.draw;
-  numOn = !!(on && (PART === 'draw' || PART === 'all') && e && e.type === 'num' && (e.open || now() - (e.closedAt || 0) < 30 * 60000)
+  numOn = !!(on && (PART === 'draw' || PART === 'all') && e && e.type === 'num' && !e.hidden && (e.open || now() - (e.closedAt || 0) < 3 * 3600000)
     && (!dd || dd.state === 'clear' || (e.closedAt || e.startedAt || 0) >= (dd.at || 0)));
   $('nstage').classList.toggle('on', numOn);
   if (numOn) { numDraw(e); $('stage').classList.remove('on'); drawOn = false; return; }
@@ -348,9 +351,10 @@ function numDraw(e) {
     $('ncap').textContent = W.length ? '' : '정답자가 없었어요 😢';
   }
   const newOne = !fresh && W.length > NUM.n;
+  const PZ = e.prizes || [], pz = i => PZ[i] ? '<small class="pz">🎁 ' + esc(PZ[i]) + '</small>' : '';
   $('nlist').innerHTML = Array.from({ length: e.need }, (_, i) => W[i]
-    ? '<div class="nw' + (newOne && i >= NUM.n ? ' new' : '') + '"><b>' + (i + 1) + '</b>' + esc(W[i]) + '<small>' + (e.open ? '정답!' : '🎉 당첨') + '</small></div>'
-    : (e.open ? '<div class="nw wait"><b>' + (i + 1) + '</b>' + (i === W.length ? '다음 정답자는 누구?' : '…') + '</div>' : '')).join('');
+    ? '<div class="nw' + (newOne && i >= NUM.n ? ' new' : '') + '"><b>' + (i + 1) + '</b><span class="nm">' + esc(W[i]) + '</span>' + (PZ[i] ? pz(i) : '<small>' + (e.open ? '정답!' : '🎉 당첨') + '</small>') + '</div>'
+    : (e.open ? '<div class="nw wait"><b>' + (i + 1) + '</b><span class="nm">' + (i === W.length ? '다음 정답자는 누구?' : '…') + '</span>' + pz(i) + '</div>' : '')).join('');
   if (newOne && e.open) { tone(1320, 0, 0.25, 'sine', 0.12); tone(1760, 0.08, 0.35, 'sine', 0.1); }
   if (reveal) { NUM.shown = true; confetti(); sWin(); }
   NUM.n = W.length; NUM.open = e.open;

@@ -818,8 +818,9 @@ function drawEv() {
   if (e.type === 'num') {
     $('evBody').innerHTML = '<div style="font-weight:700">' + esc(e.label) + '</div><div class="hint" style="margin:2px 0 6px">정답자 선착순 ' + e.need + '명 · 숫자 댓글 ' + e.n + '개' + (e.ans != null ? ' · 정답 ' + e.ans : ' · 정답은 주문앱에서만 보여요') + '</div>' +
       '<div class="hint" style="margin:0">정답자</div><div class="bignum">' + e.wins.length + ' / ' + e.need + '</div>' +
-      '<div class="plist">' + (e.wins.length ? e.wins.map((w, i) => '<div><span class="o">' + (i + 1) + '. ' + esc(w) + '</span></div>').join('') : '<span class="x">아직 없어요</span>') + '</div>' +
-      (e.open ? '<button class="main big" style="width:100%;margin-top:10px" onclick="evStop(this)">마감하기 (정답 공개)</button>' : '<p class="hint">마감됐어요 · 정답 공개 댓글을 올렸어요</p>');
+      '<div class="plist">' + (e.wins.length ? e.wins.map((w, i) => '<div><span class="o">' + (i + 1) + '. ' + esc(w) + '</span>' + ((e.prizes || [])[i] ? ' <span class="x">🎁 ' + esc(e.prizes[i]) + '</span>' : '') + '</div>').join('') : '<span class="x">아직 없어요</span>') + '</div>' +
+      (e.open ? '<button class="main big" style="width:100%;margin-top:10px" onclick="evStop(this)">마감하기 (정답 공개)</button>' : '<p class="hint">마감됐어요 · 정답 공개 댓글을 올렸고 이벤트당첨 시트에 적었어요</p>') +
+      (e.hidden ? '<p class="hint">방송 화면에서 내렸어요</p>' : '<button class="ghost" style="width:100%;margin-top:8px" onclick="numEnd(this)">🏁 게임 종료 (방송 화면에서 내리기)</button>');
     return;
   }
   const head = '<div style="font-weight:700">' + esc(e.label) + '</div>' + (e.type === 'quiz' ? '<div class="hint" style="margin:2px 0 6px">정답: ' + esc(e.a.join(', ')) + '</div>' : '');
@@ -848,6 +849,7 @@ async function evGo(type, b) {
   } catch (e) { alert(e.message || e); }
   b.disabled = false;
 }
+async function numEnd(b) { if (!confirm(EV && EV.open ? '아직 진행 중이에요. 마감(정답 공개)하고 화면에서 내릴까요?' : '방송 화면에서 숫자 맞추기를 내릴까요?')) return; b.disabled = true; try { EV = await call('numEnd'); drawEv(); toast('게임을 끝냈어요'); } catch (e) { alert(e.message || e); b.disabled = false; } }
 async function evStop(b) { if (!confirm('마감할까요?')) return; b.disabled = true; try { EV = await call('evClose'); drawEv(); startPoll(); toast('마감했어요'); } catch (e) { alert(e.message || e); b.disabled = false; } }
 function drawQz(Q) { $('qzs').innerHTML = Q.map((z, i) => '<div class="qz"><div class="row"><input class="z-q grow" placeholder="문제" value="' + esc(z.q) + '"><button class="sm" onclick="delQz(' + i + ')">삭제</button></div><input class="z-a" style="margin-top:6px" placeholder="정답 (쉼표로 여러 개)" value="' + esc((z.a || []).join(', ')) + '"></div>').join(''); }
 function readQz() { return Array.from(document.querySelectorAll('.qz')).map(d => ({ q: d.querySelector('.z-q').value, a: d.querySelector('.z-a').value })); }
