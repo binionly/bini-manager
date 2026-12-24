@@ -125,6 +125,7 @@
 </div>
 <div id="err" class="hide"></div>
 <script>
+const OV_VN = 20261225;   // 방송 화면 버전 (GitHub에 새 파일이 올라오면 스스로 새로고침)
 const Q = new URLSearchParams(location.search), API = Q.get('api'), KEY = Q.get('k'), PART = Q.get('part') || 'all';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,7 +134,7 @@ if (PART === 'corner' || PART === 'all') $('corner').classList.remove('hide');
 if (PART === 'draw' || PART === 'all') $('draw').classList.remove('hide');
 if (!API || !KEY) { $('err').textContent = '주소가 올바르지 않아요 (매니저 [설정]의 방송 화면 주소를 복사해주세요)'; $('err').classList.remove('hide'); }
 
-async function get(extra) { const r = await fetch(API + (API.indexOf('?') < 0 ? '?' : '&') + 'ov=' + encodeURIComponent(KEY) + (extra || '') + '&_=' + Date.now()); return r.json(); }
+async function get(extra) { const r = await fetch(API + (API.indexOf('?') < 0 ? '?' : '&') + 'ov=' + encodeURIComponent(KEY) + (extra || '') + (extra ? '' : '&v=' + OV_VN) + '&_=' + Date.now()); return r.json(); }
 // 서버 시계 맞추기: 응답 시각 범위로 좁혀서 (주문앱과 0.3초 안쪽으로 맞춰요)
 let LB = -Infinity, UB = Infinity;
 async function tick() {
@@ -149,8 +150,21 @@ async function tick() {
   catch (e) { $('err').textContent = '연결 중… ' + (e.message || ''); $('err').classList.remove('hide'); }
 }
 function loop() {   // 추첨 화면이 떠 있을 땐 자주(0.4초), 아니면 2초마다
-  tick().finally(() => setTimeout(loop, drawOn || (numOn && S && S.ev && S.ev.open) ? 400 : 2000));
+  tick().finally(() => {
+    if (NEWER && !drawOn && !numOn) { const u = new URL(location.href); u.searchParams.set('_r', NEWER + '-' + Date.now()); location.replace(u.toString()); return; }   // 추첨판이 없을 때만 조용히 새로고침
+    setTimeout(loop, drawOn || (numOn && S && S.ev && S.ev.open) ? 400 : 2000);
+  });
 }
+// 🛟 새 버전 확인 (10분마다 · 처음엔 1분 뒤)
+let NEWER = 0;
+async function verCheck() {
+  try {
+    const t = await (await fetch(location.origin + location.pathname + '?vc=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const OV_VN = (\d+)/);
+    if (m && Number(m[1]) > OV_VN) NEWER = Number(m[1]);
+  } catch (e) {}
+}
+if (location.protocol.indexOf('http') === 0) { setTimeout(verCheck, 60000); setInterval(verCheck, 600000); }
 const now = () => Date.now() + OFF;
 
 // ── 귀퉁이 ──
