@@ -210,7 +210,7 @@
     <input id="sShop" placeholder="youtube.com/@binimarket">
     <label>주문앱 구글 시트 주소 <span class="opt">(댓글 기록 · 주문서 쓴 손님 확인용)</span></label>
     <input id="sSheet" placeholder="docs.google.com/spreadsheets/d/...">
-    <label>채팅 읽는 간격 <span class="opt">(초 · 짧을수록 빠르지만 유튜브 한도를 더 써요)</span></label>
+    <label>채팅 읽는 간격 <span class="opt">(초 · 15초 추천 · 10초면 1시간에 한도 약 1,800, 15초면 1,200 · 하루 한도 10,000)</span></label>
     <input id="sPoll" type="number" min="6" max="60">
     <label class="chk"><input type="checkbox" id="sMention"><span>답글 앞에 @손님이름 붙이기</span></label>
     <button class="sm" onclick="checkMe()">답글 달리는 채널 이름 확인</button>
@@ -404,7 +404,7 @@ function drawState() {
   const P = [];
   if (s.myName) P.push('<span class="pill ok">답글 이름: ' + esc(s.myName) + '</span>');
   if (s.connected && !s.ended) P.push(s.paused ? '<span class="pill warn">자동 답글·공지 멈춤</span>' : '<span class="pill pink">자동 답글·공지 켜짐</span>');
-  if (s.quota) P.push('<span class="pill">오늘 유튜브 사용 약 ' + Number(s.quota).toLocaleString() + ' / 10,000</span>');
+  if (s.quota) P.push('<span class="pill"' + (s.qLv ? ' style="background:#FFF3E0;color:#E65100"' : '') + '>오늘 유튜브 사용 약 ' + Number(s.quota).toLocaleString() + ' / 10,000' + (s.qLv ? ' · 🛟 한도 아끼는 중 (' + (s.qLv > 1 ? '30' : '20') + '초마다)' : '') + '</span>');
   $('hPills').innerHTML = P.join('');
   $('cConnect').classList.toggle('hide', !!(s.connected && !s.ended));
   $('cOn').classList.toggle('hide', !(s.connected && !s.ended));
@@ -483,7 +483,7 @@ async function tick() {
   busy = false;
 }
 let POLLSEC = 0;
-function wantSec() { return !ST.connected || ST.ended ? 0 : (EV && EV.open) ? 3 : Math.max(6, ST.pollSec || 10); }   // 응모·퀴즈 받는 동안은 3초마다
+function wantSec() { const lv = ST.qLv || 0; return !ST.connected || ST.ended ? 0 : (EV && EV.open) ? [4, 6, 10][lv] : Math.max(6, ST.pollSec || 15, [0, 20, 30][lv]); }   // 응모·퀴즈 받는 동안은 4초마다 · 한도 많이 쓰면 천천히
 function startPoll() { clearInterval(timer); POLLSEC = wantSec(); if (POLLSEC) timer = setInterval(tick, POLLSEC * 1000); }
 let wake = null;
 async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
@@ -606,6 +606,17 @@ async function flipCam() {   // 앞/뒤 바꾸기 (고른 쪽 기억)
   try { await openCam(); toast(FACE === 'user' ? '전면 카메라' : '후면 카메라'); }
   catch (e) { alert('카메라를 바꾸지 못했어요. (' + (e.name || e) + ')'); $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; }
 }
+// 🛟 2초마다: 카메라 연결이 끊겼거나 미리보기가 4초 넘게 멈추면 다시 켜기
+let LASTT = -1, STALL = 0;
+setInterval(() => {
+  if (!STREAM || CAMFIX || document.hidden) return;
+  const tr = STREAM.getVideoTracks()[0], v = $('vid');
+  if (!tr || tr.readyState === 'ended') return restartCam('카메라 연결이 끊겨서 다시 켰어요');
+  if (v.paused) { try { v.play(); } catch (e) {} }
+  STALL = v.currentTime === LASTT ? STALL + 1 : 0; LASTT = v.currentTime;
+  if (STALL >= 2) restartCam('카메라가 멈춰 있어서 다시 켰어요');
+}, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && STREAM) { LASTT = -1; STALL = 0; const tr = STREAM.getVideoTracks()[0]; if (!tr || tr.readyState === 'ended') restartCam('카메라를 다시 켰어요'); } });
 // 📐 사진 모양: 미리보기 칸 = 실제로 저장되는 모양 (칸 높이는 그대로, 남는 양옆은 검정)
 const SHAPES = { p: 3 / 4, s: 1, l: 4 / 3 };
 let SHAPE = localStorage.getItem('mgr_shape') || 'p';
@@ -619,8 +630,8 @@ function setShape(k) {
   if (SHAPE === 'l') Object.assign(sq.style, { left: '12.5%', right: '12.5%', top: '0', bottom: '0' });
 }
 setShape(SHAPE);
-function frame(max) {
-  const v = $('vid'), vw = v.videoWidth, vh = v.videoHeight, R = SHAPES[SHAPE];
+function frame(max, src) {   // src: 카메라에서 바로 받은 그림 (없으면 미리보기 화면에서)
+  const v = src || $('vid'), vw = src ? src.width : v.videoWidth, vh = src ? src.height : v.videoHeight, R = SHAPES[SHAPE];
   const cw = Math.min(vw, vh * R), ch = cw / R, sx = (vw - cw) / 2, sy = (vh - ch) / 2;   // 가운데에서 고른 모양만큼 (미리보기와 같은 부분)
   const r = Math.min(1, max / Math.max(cw, ch));
   const c = document.createElement('canvas'); c.width = Math.round(cw * r); c.height = Math.round(ch * r);
@@ -636,12 +647,47 @@ function sharp(c) {   // 흔들림 점수 (클수록 선명)
   for (let y = 1; y < hh - 1; y++) for (let xx = 1; xx < w - 1; xx++) { const i = y * w + xx, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; sum += l; sq += l * l; n++; }
   return sq / n - (sum / n) * (sum / n);
 }
+// 🛟 카메라가 같은 장면만 보내는지 확인 (진짜 카메라는 찍을 때마다 아주 조금씩이라도 달라요)
+function fp(c) { const s = document.createElement('canvas'); s.width = s.height = 48; const x = s.getContext('2d'); x.drawImage(c, 0, 0, 48, 48); return x.getImageData(0, 0, 48, 48).data; }
+function same(a, b) { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+let LASTFP = null, CAMFIX = false;
+async function grab() {   // 카메라에서 직접 한 장 (안 되면 미리보기 화면에서)
+  const tr = STREAM && STREAM.getVideoTracks()[0];
+  if (tr && window.ImageCapture && tr.readyState === 'live') {
+    try { const bm = await Promise.race([new ImageCapture(tr).grabFrame(), new Promise((_, no) => setTimeout(() => no(new Error('t')), 1500))]); const c = frame(1280, bm); bm.close && bm.close(); return c; } catch (e) {}
+  }
+  return frame(1280);
+}
+async function restartCam(why) {   // 카메라 다시 켜기 (미리보기 칸은 그대로)
+  if (CAMFIX) return; CAMFIX = true;
+  try {
+    if (STREAM) STREAM.getTracks().forEach(t => t.stop()); STREAM = null;
+    await openCam();
+    await new Promise(r => { const v = $('vid'); if (v.readyState >= 2) r(); else { v.onloadeddata = () => r(); setTimeout(r, 2500); } });
+    await new Promise(r => setTimeout(r, 600));
+    if (why) toast(why);
+  } catch (e) { alert('카메라를 다시 켜지 못했어요. [📷 카메라 끄기] → [켜기]를 눌러주세요. (' + (e.name || e) + ')'); }
+  CAMFIX = false; LASTT = -1; STALL = 0;
+}
+async function burst() {   // 1초 동안 4장
+  const shots = [];
+  for (let k = 0; k < 4; k++) { shots.push(await grab()); if (k < 3) await new Promise(r => setTimeout(r, 250)); }
+  return shots;
+}
 async function camShot() {
   const v = $('vid'); if (!v.videoWidth) return toast('카메라 준비 중이에요');
+  if (CAMFIX) return toast('카메라 다시 켜는 중이에요. 잠깐만요');
   $('camTag').textContent = '📸 찍는 중…';
-  const shots = [];
-  for (let k = 0; k < 4; k++) { shots.push(frame(1280)); await new Promise(r => setTimeout(r, 250)); }   // 1초 동안 4장 → 제일 선명한 것
+  let shots = await burst(), f = shots.map(fp);
+  const stuck = () => f.every(x => same(x, f[0])) || f.some(x => same(x, LASTFP));
+  if (stuck()) {   // 4장이 똑같거나 방금 찍은 사진과 똑같음 → 카메라가 멈춘 거예요
+    $('camTag').textContent = '📷 카메라 다시 켜는 중…';
+    await restartCam('카메라가 멈춰 있어서 다시 켰어요');
+    shots = await burst(); f = shots.map(fp);
+    if (stuck()) { $('camTag').textContent = '카메라 대기 · 자동 찍기'; return alert('카메라가 계속 같은 장면만 보내요 😢 [📷 카메라 끄기] → [켜기]를 누르거나, 화면을 새로고침해주세요.'); }
+  }
   const best = shots.map(c => ({ c, s: sharp(c) })).sort((a, b) => b.s - a.s)[0].c;
+  LASTFP = fp(best);
   const t = document.createElement('canvas'), r = 320 / Math.max(best.width, best.height); t.width = Math.round(best.width * r); t.height = Math.round(best.height * r);
   t.getContext('2d').drawImage(best, 0, 0, t.width, t.height);
   $('camTag').textContent = '카메라 대기 · 자동 찍기';
@@ -893,7 +939,7 @@ function fillSet() {
   $('eQs').value = E.quizStart; $('eQc').value = E.quizClose; $('eNs').value = E.numStart; $('eNc').value = E.numClose; $('eWin').value = E.winMsg; drawQz(E.quizzes);
 }
 function readSet() {
-  return { shopChannel: $('sShop').value, sheetUrl: $('sSheet').value, pollSec: $('sPoll').value, mention: $('sMention').checked,
+  return { shopChannel: $('sShop').value, sheetUrl: $('sSheet').value, pollSec: $('sPoll').value, pollV: 1, mention: $('sMention').checked,
     rules: readRules(), orderRule: { on: $('oOn').checked, reply: $('oReply').value, skipOrdered: $('oSkip').checked },
     notice: { on: $('nOn').checked, min: $('nMin').value, texts: readNotices() },
     voice: { shootOn: $('vShootOn').checked, shoot: $('vShoot').value, show: $('vShow').value, price: $('vPrice').checked, sold: $('vSold').checked, measure: $('vMs').checked, terms: $('vTerms').value },
