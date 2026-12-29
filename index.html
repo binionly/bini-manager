@@ -81,6 +81,11 @@
   .shapes button{flex:1;padding:7px 4px;font-size:13px;border-radius:10px}
   .shapes button.on{background:var(--pink);color:#fff;border-color:var(--pink);font-weight:700}
   .cam.front video{transform:scaleX(-1)}
+  .cam #fxc{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+  .fxbar{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 10px;border:1px solid #f3c6d8;border-radius:12px;background:#fff7fa;font-size:14px}
+  .fxbar b{white-space:nowrap;color:var(--pinkd)}
+  .fxbar input{flex:1;accent-color:var(--pink);margin:0;padding:0;border:0}
+  .fxbar span{min-width:30px;text-align:right;font-weight:800;color:var(--pinkd)}
   .cam .flip{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:13px;padding:5px 10px;border-radius:99px;cursor:pointer}
   .cam span{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:2px 8px;border-radius:8px}
   .heard{font-size:13px;background:#f6f0f2;border-radius:10px;padding:8px 10px;margin-top:8px;min-height:20px;color:#555}
@@ -135,7 +140,8 @@
   <div class="card">
     <p class="st">오늘 상품 <span class="hint" style="margin:0;font-weight:400">방송날짜 <a href="#" onclick="chgBdate();return false" id="pBd"></a></span></p>
     <div class="shapes hide" id="shapeBar"><button data-s="p" onclick="setShape('p')">▯ 세로 3:4</button><button data-s="s" onclick="setShape('s')">□ 정사각</button><button data-s="l" onclick="setShape('l')">▭ 가로 4:3</button></div>
-    <div class="cam hide" id="camBox"><div class="fr" id="camFr"><video id="vid" playsinline muted autoplay></video><div class="sq hide" id="camSq"><b>손님 목록에 보이는 부분</b></div></div><span id="camTag">카메라 대기 · 자동 찍기</span><button class="flip" onclick="flipCam()">🔄 앞/뒤</button></div>
+    <div class="cam hide" id="camBox"><div class="fr" id="camFr"><video id="vid" playsinline muted autoplay></video><canvas id="fxc" class="hide"></canvas><div class="sq hide" id="camSq"><b>손님 목록에 보이는 부분</b></div></div><span id="camTag">카메라 대기 · 자동 찍기</span><button class="flip" onclick="flipCam()">🔄 앞/뒤</button></div>
+    <div class="fxbar hide" id="fxBar"><b>✨ 뽀샤시</b><input type="range" id="fxIn" min="0" max="100" step="5" oninput="setBeauty(this.value)"><span id="fxV">0</span></div>
     <div class="row" style="margin-bottom:8px"><button class="grow" id="camBtn" onclick="toggleCam()">📷 카메라 켜기</button><button class="grow" id="micBtn" onclick="toggleMic()">🎙 목소리 켜기</button></div>
     <div class="row"><button class="main big grow" id="shotBtn" onclick="shoot()">📸 바로 찍기</button><button class="big grow" id="timerBtn" onclick="timerShoot()" style="border-color:var(--pink);color:var(--pinkd);font-weight:700">⏱ 5초 뒤 찍기</button></div>
     <div class="heard hide" id="heard"></div>
@@ -591,12 +597,13 @@ let STREAM = null, FACE = localStorage.getItem('mgr_face') || 'user';   // user 
 async function openCam() {
   STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: FACE, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
   $('vid').srcObject = STREAM; $('camBox').classList.toggle('front', FACE === 'user');
+  if (typeof fxLoop === 'function') setTimeout(fxLoop, 0);
 }
 async function toggleCam() {
-  if (STREAM) { STREAM.getTracks().forEach(t => t.stop()); STREAM = null; $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; return; }
+  if (STREAM) { STREAM.getTracks().forEach(t => t.stop()); STREAM = null; $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('fxBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; return; }
   try {
     await openCam();
-    $('camBox').classList.remove('hide'); $('shapeBar').classList.remove('hide'); $('camBtn').textContent = '📷 카메라 끄기'; keepAwake();
+    $('camBox').classList.remove('hide'); $('shapeBar').classList.remove('hide'); $('fxBar').classList.remove('hide'); fxLoop(); $('camBtn').textContent = '📷 카메라 끄기'; keepAwake();
   } catch (e) { alert('카메라를 켜지 못했어요. 크롬에서 카메라 권한을 허용해주세요. (' + (e.name || e) + ')'); STREAM = null; }
 }
 async function flipCam() {   // 앞/뒤 바꾸기 (고른 쪽 기억)
@@ -604,7 +611,7 @@ async function flipCam() {   // 앞/뒤 바꾸기 (고른 쪽 기억)
   if (!STREAM) return;
   STREAM.getTracks().forEach(t => t.stop()); STREAM = null;
   try { await openCam(); toast(FACE === 'user' ? '전면 카메라' : '후면 카메라'); }
-  catch (e) { alert('카메라를 바꾸지 못했어요. (' + (e.name || e) + ')'); $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; }
+  catch (e) { alert('카메라를 바꾸지 못했어요. (' + (e.name || e) + ')'); $('camBox').classList.add('hide'); $('shapeBar').classList.add('hide'); $('fxBar').classList.add('hide'); $('camBtn').textContent = '📷 카메라 켜기'; }
 }
 // 🛟 2초마다: 카메라 연결이 끊겼거나 미리보기가 4초 넘게 멈추면 다시 켜기
 let LASTT = -1, STALL = 0;
@@ -688,10 +695,57 @@ async function camShot() {
   }
   const best = shots.map(c => ({ c, s: sharp(c) })).sort((a, b) => b.s - a.s)[0].c;
   LASTFP = fp(best);
+  if (BEAUTY > 0) try { beauty(best, BEAUTY); } catch (e) {}   // ✨ 뽀샤시 (멈춤 확인은 필터 전 사진으로)
   const t = document.createElement('canvas'), r = 320 / Math.max(best.width, best.height); t.width = Math.round(best.width * r); t.height = Math.round(best.height * r);
   t.getContext('2d').drawImage(best, 0, 0, t.width, t.height);
   $('camTag').textContent = '카메라 대기 · 자동 찍기';
   startShot(best.toDataURL('image/jpeg', 0.8), t.toDataURL('image/jpeg', 0.6));
+}
+
+// ───── ✨ 뽀샤시: 피부색 부분만 부드럽게 + 살짝 화사하게 (옷·머리카락 색은 그대로) ─────
+let BEAUTY = Math.max(0, Math.min(100, Number(localStorage.getItem('mgr_beauty')) || 0));
+$('fxIn').value = BEAUTY; $('fxV').textContent = BEAUTY;
+function setBeauty(v) { BEAUTY = Number(v) || 0; $('fxV').textContent = BEAUTY; localStorage.setItem('mgr_beauty', BEAUTY); fxLoop(); }
+function softCopy(c) {   // 흐린 그림 (작게 줄였다 키우기 · 아이폰에서도 빠름)
+  const w = c.width, h = c.height, k = Math.max(2, Math.round(Math.max(w, h) / 70));
+  const a = document.createElement('canvas'); a.width = Math.max(1, Math.round(w / k)); a.height = Math.max(1, Math.round(h / k));
+  const ax = a.getContext('2d'); ax.imageSmoothingEnabled = true; ax.imageSmoothingQuality = 'high'; ax.drawImage(c, 0, 0, a.width, a.height);
+  const m = document.createElement('canvas'); m.width = Math.max(1, Math.round(w / 3)); m.height = Math.max(1, Math.round(h / 3));
+  const mx = m.getContext('2d'); mx.imageSmoothingEnabled = true; mx.imageSmoothingQuality = 'high'; mx.drawImage(a, 0, 0, m.width, m.height);
+  const b = document.createElement('canvas'); b.width = w; b.height = h;
+  const bx = b.getContext('2d'); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high'; bx.drawImage(m, 0, 0, w, h);
+  return bx.getImageData(0, 0, w, h).data;
+}
+function beauty(c, amt) {
+  const t = amt / 100, x = c.getContext('2d'), id = x.getImageData(0, 0, c.width, c.height), o = id.data, bl = softCopy(c);
+  const ramp = (v, a, b) => v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a), tw = Math.min(1, t * 1.1), g1 = 0.04 * t, g2 = 0.12 * t;
+  for (let i = 0; i < o.length; i += 4) {
+    const R = bl[i], G = bl[i + 1], B = bl[i + 2];   // 피부인지는 흐린 그림으로 판단 (경계가 부드러워요)
+    const Y = .299 * R + .587 * G + .114 * B, cb = 128 - .169 * R - .331 * G + .5 * B, cr = 128 + .5 * R - .419 * G - .081 * B;
+    const m = ramp(Y, 75, 100) * Math.min(ramp(cb, 72, 82), 1 - ramp(cb, 122, 132)) * Math.min(ramp(cr, 128, 138), 1 - ramp(cr, 168, 178));
+    const r = o[i], gg = o[i + 1], bb = o[i + 2];
+    const diff = (Math.abs(r - R) + Math.abs(gg - G) + Math.abs(bb - B)) / 3, keep = 1 - ramp(diff, 45, 85);   // 눈·눈썹·입 같은 또렷한 선은 남기기
+    const w = m * keep * tw, up = g1 + g2 * m;
+    let nr = r + (R - r) * w, ng = gg + (G - gg) * w, nb = bb + (B - bb) * w;
+    o[i] = nr + (255 - nr) * up; o[i + 1] = ng + (255 - ng) * up; o[i + 2] = nb + (255 - nb) * up;
+  }
+  x.putImageData(id, 0, 0); return c;
+}
+// 미리보기: 뽀샤시가 켜져 있을 때만 작은 그림으로 1초에 10번쯤 (버벅임 방지)
+let FXRUN = false;
+function fxLoop() {
+  const cv = $('fxc'), on = !!STREAM && BEAUTY > 0;
+  cv.classList.toggle('hide', !on);
+  if (!on || FXRUN) return; FXRUN = true;
+  const step = () => {
+    if (!STREAM || BEAUTY <= 0) { FXRUN = false; cv.classList.add('hide'); return; }
+    const v = $('vid');
+    if (!document.hidden && v.videoWidth && !CAMFIX) {
+      try { const f = beauty(frame(360), BEAUTY); if (cv.width !== f.width || cv.height !== f.height) { cv.width = f.width; cv.height = f.height; } cv.getContext('2d').drawImage(f, 0, 0); } catch (e) {}
+    }
+    setTimeout(step, 100);
+  };
+  step();
 }
 
 // ───── 🎙 목소리 ─────
